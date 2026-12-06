@@ -1,0 +1,2211 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <title>THWACK! — 30-Second Stress Smasher</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Bangers&family=Space+Grotesk:wght@600;700;800&display=swap" rel="stylesheet">
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-touch-callout: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100dvh;
+            overflow: hidden;
+            overscroll-behavior: none;
+            touch-action: none;
+            background: #070512;
+            font-family: 'Space Grotesk', sans-serif;
+            color: #ffffff;
+        }
+
+        .font-arcade {
+            font-family: 'Bangers', cursive;
+            letter-spacing: 0.05em;
+        }
+
+        .tabular-nums {
+            font-variant-numeric: tabular-nums;
+        }
+
+        .app-shell {
+            width: 100%;
+            height: 100dvh;
+            min-height: 100svh;
+            max-width: 520px;
+            margin: 0 auto;
+            display: flex;
+            flex-direction: column;
+            position: relative;
+            background-color: #110b29;
+            background-image:
+                radial-gradient(circle at 50% 44%, rgba(99, 102, 241, 0.25) 0%, transparent 66%),
+                radial-gradient(rgba(255, 255, 255, 0.08) 1.5px, transparent 1.5px);
+            background-size: 100% 100%, 22px 22px;
+            padding-top: env(safe-area-inset-top, 0px);
+            padding-bottom: env(safe-area-inset-bottom, 0px);
+            overflow: hidden;
+            transition: background-color 0.15s ease;
+        }
+
+        /* Mobile-first comfort: keep the playfield roomy and controls thumb-friendly. */
+        button, label[for="photoInput"], a { touch-action: manipulation; }
+        button:focus-visible, a:focus-visible, label:focus-visible { outline: 3px solid #67e8f9; outline-offset: 3px; }
+        #stage { min-height: 0; }
+        #gameOverModal { overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+        #gameOverModal > div { max-height: calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 20px); overflow-y: auto; }
+        #shareScoreBtn, #gameOverModal button[onclick="resetRun(true)"] { min-height: 48px; }
+        @media (max-width: 390px) {
+            .app-shell > header { padding-left: 8px; padding-right: 8px; gap: 5px; }
+            #targetCycleBtn { padding-left: 7px; padding-right: 7px; }
+            #targetLabel { max-width: 58px; }
+            #skinCycleBtn { padding-left: 6px; padding-right: 6px; }
+            #timerPill { padding-left: 8px; padding-right: 8px; }
+            #timerText { font-size: 21px; }
+            #scoreText { font-size: 19px; }
+            #startPrompt { bottom: max(10px, env(safe-area-inset-bottom, 0px)); }
+            #startPrompt .glass-hud { padding: 9px 10px; }
+            #gameOverModal { padding: 8px; }
+            #gameOverModal > div { padding: 12px; border-radius: 22px; }
+            #memeCardPreview { max-height: 155px; }
+        }
+        @media (max-height: 700px) {
+            #gameOverModal > div { padding-top: 10px; padding-bottom: 10px; }
+            #memeCardPreview { max-height: 125px; }
+            #skinUnlockTitle, #skinUnlockCount { font-size: 9px; }
+        }
+
+        @media (min-width: 540px) {
+            .app-shell {
+                border-left: 1px solid rgba(255, 255, 255, 0.1);
+                border-right: 1px solid rgba(255, 255, 255, 0.1);
+                box-shadow: 0 0 90px rgba(0, 0, 0, 0.92);
+            }
+        }
+
+        .app-shell.overdrive-mode {
+            background-color: #2b0726;
+            background-image:
+                radial-gradient(circle at 50% 44%, rgba(255, 42, 133, 0.5) 0%, transparent 70%),
+                radial-gradient(rgba(255, 214, 10, 0.18) 2px, transparent 2px);
+            background-size: 100% 100%, 22px 22px;
+        }
+
+        .app-shell.sudden-death-mode {
+            box-shadow: inset 0 0 60px rgba(244, 63, 94, 0.78);
+        }
+
+        .glass-hud {
+            background: rgba(13, 10, 32, 0.84);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            border: 1.5px solid rgba(255, 255, 255, 0.15);
+            box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+        }
+
+        .brutal-btn {
+            border: 2.5px solid #090514;
+            box-shadow: 0 4px 0 #090514, 0 8px 18px rgba(0, 0, 0, 0.45);
+            transition: transform 0.06s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.06s ease;
+        }
+
+        .brutal-btn:active {
+            transform: translateY(3px);
+            box-shadow: 0 1px 0 #090514, 0 3px 8px rgba(0, 0, 0, 0.4);
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            touch-action: none;
+            cursor: pointer;
+        }
+
+        @keyframes pulseUrgent {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.07); }
+        }
+        .animate-urgent {
+            animation: pulseUrgent 0.36s infinite ease-in-out;
+        }
+
+        @keyframes swipeHint {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-6px); }
+        }
+        .animate-swipe-hint {
+            animation: swipeHint 1.05s infinite ease-in-out;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="appShell" class="app-shell">
+        <!-- 1. TOP HUD & LIVE RIVAL GHOST BAR -->
+        <header class="px-3 pt-2.5 pb-1 z-20 shrink-0 flex flex-col gap-1.5 pointer-events-none">
+            
+            <!-- Brand & Live Rival Ghost High-Score Progress Bar -->
+            <div class="w-full flex items-center gap-2 px-1">
+                <span class="font-arcade text-base tracking-wider text-amber-300 drop-shadow-[0_2px_0_#090514] leading-none">
+                    THWACK!
+                </span>
+                <span class="text-[9px] font-extrabold uppercase tracking-wider text-slate-300 whitespace-nowrap tabular-nums">
+                    👑 BEST <span id="bestHudVal" class="text-amber-300">0</span>
+                </span>
+                <div class="flex-1 h-1.5 bg-slate-950/90 rounded-full overflow-hidden border border-white/10">
+                    <div id="rivalGhostBar" class="h-full w-0 rounded-full bg-gradient-to-r from-cyan-400 via-amber-300 to-pink-500 transition-all duration-100"></div>
+                </div>
+                <span id="rivalPctLabel" class="text-[9px] font-extrabold text-cyan-300 tabular-nums">0%</span>
+            </div>
+
+            <!-- Main Row: Target + Photo + Skin | 30.0s Timer | Score + Mute -->
+            <div class="flex items-center justify-between gap-1.5">
+                
+                <!-- Left Controls: Target Switcher + Custom Photo + Skin Switcher -->
+                <div class="flex items-center gap-1 pointer-events-auto min-w-0">
+                    <button id="targetCycleBtn" onclick="cycleTarget()" title="Switch Stress Target"
+                        class="glass-hud hover:bg-white/10 px-2.5 py-1.5 rounded-xl flex items-center gap-1 text-xs font-extrabold text-amber-300 active:scale-95 transition cursor-pointer">
+                        <span id="targetEmoji">👔</span>
+                        <span id="targetLabel" class="max-w-[76px] sm:max-w-[106px] truncate text-white">Micromanager</span>
+                        <span class="text-[10px] text-amber-300">↻</span>
+                    </button>
+
+                    <label for="photoInput" title="Upload Custom Photo"
+                        class="glass-hud hover:bg-white/10 w-8 h-8 rounded-xl flex items-center justify-center text-sm cursor-pointer active:scale-95 transition shrink-0">
+                        📸
+                    </label>
+                    <input id="photoInput" type="file" accept="image/*" class="hidden">
+
+                    <button id="skinCycleBtn" onclick="cycleBagSkin()" title="Switch Unlocked Bag Skin"
+                        class="glass-hud hover:bg-white/10 px-2 h-8 rounded-xl flex items-center gap-1 text-xs font-extrabold text-cyan-300 active:scale-95 transition cursor-pointer shrink-0">
+                        <span id="skinIcon">🥊</span>
+                        <span id="skinNameShort" class="hidden min-[380px]:inline text-[10px]">Leather</span>
+                    </button>
+                </div>
+
+                <!-- Center: 30.0s Countdown Pill -->
+                <div id="timerPill" class="glass-hud border-rose-500/50 bg-rose-950/65 px-3 py-1 rounded-2xl text-center shrink-0">
+                    <div id="timerText" class="font-arcade text-2xl sm:text-[26px] text-white leading-none tracking-wider tabular-nums">30.0s</div>
+                </div>
+
+                <!-- Right: Live Score + Sound Toggle -->
+                <div class="flex items-center gap-1.5 pointer-events-auto shrink-0">
+                    <div class="glass-hud px-2.5 py-1 rounded-xl text-right min-w-[72px] sm:min-w-[88px]">
+                        <div class="text-[8px] font-extrabold uppercase tracking-wider text-slate-400 leading-none">SCORE</div>
+                        <div id="scoreText" class="font-arcade text-xl sm:text-2xl text-amber-300 leading-none tabular-nums">0</div>
+                    </div>
+
+                    <button id="muteBtn" onclick="toggleMute()" aria-label="Toggle Sound"
+                        class="glass-hud w-8 h-8 sm:w-9 sm:h-9 rounded-xl flex items-center justify-center text-sm active:scale-95 transition cursor-pointer">
+                        🔊
+                    </button>
+                </div>
+            </div>
+
+            <!-- Auto-Escalating Weapon & Overdrive Bar -->
+            <div class="glass-hud px-3 py-1 rounded-full flex items-center gap-2">
+                <span id="weaponHudText" class="text-[10px] sm:text-[11px] font-extrabold text-amber-300 whitespace-nowrap">
+                    🥊 BARE FIST (1x)
+                </span>
+                <div class="flex-1 h-2 bg-slate-950/90 rounded-full overflow-hidden border border-white/10">
+                    <div id="overdriveFill" class="h-full w-0 rounded-full bg-gradient-to-r from-cyan-400 via-amber-300 to-pink-500 transition-all duration-75"></div>
+                </div>
+                <span id="overdriveStatusText" class="text-[9px] font-extrabold uppercase tracking-wider text-cyan-300 whitespace-nowrap tabular-nums">
+                    OD 0%
+                </span>
+            </div>
+        </header>
+
+        <!-- 2. FULL-BLEED MULTI-TOUCH & SWIPE STAGE -->
+        <main id="stage" class="relative flex-1 w-full overflow-hidden flex items-center justify-center">
+            <canvas id="gameCanvas"></canvas>
+
+            <!-- Hazard Shield Banner (BOSS LOOKING!) -->
+            <div id="hazardBanner" class="hidden pointer-events-none absolute top-3 left-1/2 -translate-x-1/2 z-20 w-[90%] max-w-[330px] text-center">
+                <div id="hazardBannerBox" class="brutal-btn bg-amber-300 text-slate-950 px-4 py-1.5 rounded-2xl font-arcade text-xl sm:text-2xl tracking-wider">
+                    ⚠️ CAREFUL...
+                </div>
+            </div>
+
+            <!-- Instant Zero-Menu Start Callout -->
+            <div id="startPrompt" class="pointer-events-none absolute bottom-5 left-1/2 -translate-x-1/2 z-20 w-[92%] max-w-[365px] text-center">
+                <div class="glass-hud border-amber-300/50 px-4 py-2.5 rounded-2xl shadow-[0_12px_32px_rgba(0,0,0,0.75)]">
+                    <div class="inline-block px-2 py-0.5 rounded bg-amber-300 text-slate-950 font-arcade text-sm tracking-wider mb-1">
+                        THWACK! • 30S ARCADE
+                    </div>
+                    <div class="animate-swipe-hint font-arcade text-xl sm:text-2xl text-white tracking-wider">
+                        TAP OR FLICK UP TO SMASH!
+                    </div>
+                    <div class="text-[10px] font-bold uppercase tracking-wider text-cyan-300 mt-0.5">
+                        ✌️ Two-Thumb Drum • ⬆️ Flick Uppercut • 🛑 Stop on Red Shield
+                    </div>
+                    <div class="text-[9px] font-bold tracking-wide text-slate-400 mt-2">Developed by <span class="text-amber-300">@shubhamlashkan</span></div>
+                </div>
+            </div>
+
+            <!-- 3. END-OF-RUN VIRAL SCORECARD MODAL -->
+            <div id="gameOverModal" class="hidden absolute inset-0 bg-slate-950/88 backdrop-blur-md z-30 flex items-center justify-center p-3.5 overflow-y-auto">
+                <div class="glass-hud border-2 border-amber-300/60 rounded-3xl p-4 sm:p-5 w-full max-w-[365px] text-center relative shadow-[0_24px_65px_rgba(0,0,0,0.92)] my-auto">
+                    
+                    <!-- New Record Ribbon -->
+                    <div id="newRecordRibbon" class="hidden absolute -top-3.5 left-1/2 -translate-x-1/2 brutal-btn bg-pink-500 text-white font-arcade text-sm px-4 py-0.5 rounded-full whitespace-nowrap">
+                        🏆 NEW HIGH SCORE!
+                    </div>
+
+                    <!-- Rank Stamp & Run Metrics -->
+                    <div class="flex items-center justify-between gap-2.5 bg-slate-950/75 border border-white/10 rounded-2xl p-3 mt-1">
+                        <div class="flex items-center gap-2.5">
+                            <div id="finalRankStamp" class="brutal-btn bg-amber-300 text-slate-950 font-arcade text-4xl sm:text-5xl w-14 h-14 sm:w-16 sm:h-16 rounded-2xl flex items-center justify-center transform -rotate-3 shrink-0">
+                                S+
+                            </div>
+                            <div class="text-left">
+                                <div class="text-[9px] font-extrabold uppercase tracking-wider text-slate-400">THWACK! SCORE</div>
+                                <div id="finalScoreVal" class="font-arcade text-3xl sm:text-4xl text-white leading-none tabular-nums">0</div>
+                                <div class="text-[10px] font-bold text-amber-300 mt-0.5 tabular-nums">
+                                    Max Combo: <span id="finalComboVal">0x</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="text-right border-l border-white/10 pl-2.5">
+                            <div class="text-[8px] font-extrabold uppercase text-slate-400">BEST</div>
+                            <div id="finalBestVal" class="font-arcade text-xl text-cyan-300 tabular-nums">0</div>
+                            <div class="text-[8px] font-extrabold uppercase text-slate-400 mt-1">HITS</div>
+                            <div id="finalHitsVal" class="font-arcade text-xl text-pink-400 tabular-nums">0</div>
+                        </div>
+                    </div>
+
+                    <!-- Lifetime Hits Bag Skin Progress Bar -->
+                    <div class="mt-2.5 bg-slate-950/65 border border-white/10 rounded-2xl px-3 py-2 text-left">
+                        <div class="flex justify-between items-center text-[10px] font-extrabold mb-1">
+                            <span id="skinUnlockTitle" class="text-amber-300">🔓 NEXT SKIN: GOLDEN PIÑATA</span>
+                            <span id="skinUnlockCount" class="text-slate-300 tabular-nums">0 / 100 HITS</span>
+                        </div>
+                        <div class="w-full h-2 bg-slate-900 rounded-full overflow-hidden border border-white/10">
+                            <div id="skinUnlockBar" class="h-full w-0 rounded-full bg-gradient-to-r from-amber-300 to-pink-500 transition-all duration-300"></div>
+                        </div>
+                    </div>
+
+                    <!-- 1080x1350 Social-Ready Meme Scorecard Preview -->
+                    <div class="mt-2.5 relative rounded-2xl overflow-hidden border-2 border-white/15 bg-slate-950 shadow-lg">
+                        <img id="memeCardPreview" alt="THWACK! Viral Scorecard" class="w-full h-auto block max-h-[195px] object-contain mx-auto bg-slate-950">
+                        <a id="downloadCardLink" download="thwack-scorecard.png"
+                            class="absolute bottom-2 right-2 bg-slate-950/90 hover:bg-slate-900 text-white border border-white/25 px-2.5 py-1 rounded-lg text-[10px] font-extrabold uppercase tracking-wider flex items-center gap-1 cursor-pointer">
+                            ⬇️ Save PNG
+                        </a>
+                    </div>
+
+                    <!-- Action Buttons -->
+                    <div class="mt-3 space-y-2">
+                        <button id="shareScoreBtn" onclick="shareScoreCard()"
+                            class="brutal-btn w-full py-2.5 rounded-2xl bg-cyan-400 hover:bg-cyan-300 text-slate-950 font-extrabold text-xs sm:text-sm tracking-wide flex items-center justify-center gap-2 cursor-pointer">
+                            <span>📲</span>
+                            <span id="shareBtnText">SHARE SCORE CARD</span>
+                        </button>
+
+                        <button onclick="resetRun(true)"
+                            class="brutal-btn w-full py-3 rounded-2xl bg-amber-300 hover:bg-amber-200 text-slate-950 font-arcade text-2xl tracking-wider cursor-pointer">
+                            ⚡ THWACK AGAIN
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script>
+        /**
+         * ============================================================================
+         * THWACK! — 30-SECOND STRESS SMASHER (LAUNCH EDITION)
+         * Multi-touch two-thumb drumming, swipe uppercuts, HR Warning shields,
+         * 4 progressive damage stages, 3s Sudden Death KO, persistent skins &
+         * 1080x1350 offscreen Canvas Meme Scorecard with Web Share API file support.
+         * ============================================================================
+         */
+
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const stage = document.getElementById('stage');
+        const appShell = document.getElementById('appShell');
+
+        // --- SAFE STORAGE HELPERS ---
+        function readStorageInt(key, fallback = 0) {
+            try {
+                const v = parseInt(localStorage.getItem(key), 10);
+                return Number.isFinite(v) ? v : fallback;
+            } catch (_) {
+                return fallback;
+            }
+        }
+
+        function readStorageStr(key, fallback = '') {
+            try {
+                return localStorage.getItem(key) || fallback;
+            } catch (_) {
+                return fallback;
+            }
+        }
+
+        function writeStorage(key, val) {
+            try {
+                localStorage.setItem(key, String(val));
+            } catch (_) {}
+        }
+
+        // --- COMICAL STRESS TARGETS ---
+        const TARGETS = [
+            { id: 'boss',    emoji: '👔', name: 'The Micromanager', quips: ['PER MY EMAIL', 'QUICK SYNC?', 'CIRCLE BACK!', 'NEED THIS EOD'] },
+            { id: 'alarm',   emoji: '⏰', name: 'Monday 6:00 AM',   quips: ['BEEP BEEP!', 'NO SNOOZE!', 'TRAFFIC JAM!', 'WAKE UP!'] },
+            { id: 'spinner', emoji: '⏳', name: '99% Loading',      quips: ['BUFFERING...', '99.9%...', 'NOT RESPONDING', 'TIMED OUT!'] },
+            { id: 'bug',     emoji: '🐛', name: 'Prod Bug Friday',  quips: ['UNDEFINED!', 'WORKS ON MINE', '500 ERROR!', 'ROLLBACK!'] }
+        ];
+
+        // --- PERSISTENT UNLOCKABLE BAG SKINS ---
+        const BAG_SKINS = [
+            { id: 'leather', name: 'Classic Leather', short: 'Leather', icon: '🥊', reqHits: 0,    top: '#ef4444', mid: '#b91c1c', bot: '#7f1d1d', rim: '#090514' },
+            { id: 'pinata',  name: 'Golden Piñata',   short: 'Piñata',  icon: '👑', reqHits: 100,  top: '#fef08a', mid: '#f59e0b', bot: '#b45309', rim: '#451a03' },
+            { id: 'cyber',   name: 'Cyber Glitch',    short: 'Cyber',   icon: '👾', reqHits: 500,  top: '#67e8f9', mid: '#2563eb', bot: '#4c1d95', rim: '#00f5d4' },
+            { id: 'inferno', name: 'Inferno Core',    short: 'Inferno', icon: '🔥', reqHits: 1500, top: '#fed7aa', mid: '#ea580c', bot: '#991b1b', rim: '#ffd60a' }
+        ];
+
+        // --- AUTOMATIC WEAPON EVOLUTION TIERS ---
+        const WEAPON_TIERS = [
+            { minCombo: 0,  id: 'fist',    name: 'BARE FIST',      icon: '🥊', mult: 1, color: '#fbbf24' },
+            { minCombo: 10, id: 'chicken', name: 'RUBBER CHICKEN', icon: '🐔', mult: 2, color: '#38bdf8' },
+            { minCombo: 25, id: 'pan',     name: 'CAST-IRON PAN',  icon: '🍳', mult: 3, color: '#f472b6' },
+            { minCombo: 45, id: 'thunder', name: 'THUNDER HAMMER', icon: '⚡', mult: 5, color: '#00f5d4' }
+        ];
+
+        // --- CORE GAME STATE ---
+        let state = {
+            phase: 'ready',         // 'ready' | 'playing' | 'ko_finisher' | 'gameover'
+            timeLeft: 30.0,
+            elapsedPlayTime: 0,
+            score: 0,
+            bestScore: readStorageInt('thwackBestScore', 0),
+            lifetimeHits: readStorageInt('thwackLifetimeHits', 0),
+            selectedSkinId: readStorageStr('thwackSelectedSkin', 'leather'),
+            combo: 0,
+            maxCombo: 0,
+            runHits: 0,
+            peakWeapon: WEAPON_TIERS[0],
+            lastHitAt: 0,
+            overdriveMeter: 0,
+            isOverdrive: false,
+            overdriveEndAt: 0,
+            freezeEndAt: 0,
+            isSuddenDeath: false,
+            targetIdx: 0,
+            customPhoto: null,
+            customName: 'Custom Nemesis',
+            hitStop: 0,
+            shake: 0,
+            zoomPunch: 1,
+            redFlash: 0,
+            muted: false,
+            spinnerAngle: 0,
+            breathePhase: 0,
+            koTimer: 0,
+            latestScorecardDataUrl: ''
+        };
+
+        // --- RISK-REWARD HAZARD SHIELD ("BOSS LOOKING!") ---
+        const hazard = {
+            phase: 'idle',          // 'idle' | 'caution' | 'active'
+            timer: 0,
+            nextTriggerAt: 4.5,
+            caughtCooldown: 0
+        };
+
+        // --- SPRING-PENDULUM & KO ORBIT BAG PHYSICS ---
+        const bag = {
+            angle: 0,
+            angVel: 0,
+            offX: 0,
+            offY: 0,
+            velX: 0,
+            velY: 0,
+            scaleX: 1,
+            scaleY: 1,
+            sVelX: 0,
+            sVelY: 0,
+            faceState: 'smug',      // 'smug' | 'ouch' | 'dizzy'
+            faceTimer: 0,
+            quip: '',
+            quipTimer: 0,
+            koLaunched: false,
+            koX: 0,
+            koY: 0,
+            koVx: 0,
+            koVy: 0,
+            koRot: 0
+        };
+
+        // --- WEAK-SPOT CRIT RING ---
+        const weakSpot = {
+            active: false,
+            relX: 0,
+            relY: 0,
+            expiresAt: 0,
+            spawnedAt: 0,
+            nextSpawnAt: 0
+        };
+
+        // --- INDEPENDENT POINTER TRACKER (Multi-Touch & Swipe Uppercuts) ---
+        const activePointers = new Map();
+
+        // --- VISUAL FX POOLS ---
+        let particles = [];
+        let popups = [];
+        let rings = [];
+        let lightningBolts = [];
+        let uppercutTrails = [];
+        let weaponSlash = null;
+
+        // ============================================================================
+        // PROCEDURAL WEB AUDIO SYNTHESIZER (Zero external sound URLs)
+        // ============================================================================
+        let audioCtx = null;
+
+        function ensureAudio() {
+            if (!audioCtx) {
+                const AC = window.AudioContext || window.webkitAudioContext;
+                if (AC) audioCtx = new AC();
+            }
+            if (audioCtx && audioCtx.state === 'suspended') {
+                audioCtx.resume().catch(() => {});
+            }
+        }
+
+        const PENTATONIC = [261.63, 293.66, 329.63, 392.00, 440.00, 523.25, 587.33, 659.25, 783.99, 880.00, 1046.50];
+
+        function playHitSFX(weaponId, isCrit, isUppercut, combo) {
+            if (state.muted) return;
+            ensureAudio();
+            if (!audioCtx) return;
+            const now = audioCtx.currentTime;
+
+            // 1. Sub-bass punch thump
+            const sub = audioCtx.createOscillator();
+            const subG = audioCtx.createGain();
+            sub.type = 'sine';
+            sub.frequency.setValueAtTime(isUppercut ? 225 : (isCrit ? 190 : 148), now);
+            sub.frequency.exponentialRampToValueAtTime(32, now + 0.14);
+            subG.gain.setValueAtTime(isCrit || isUppercut ? 0.58 : 0.42, now);
+            subG.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+            sub.connect(subG); subG.connect(audioCtx.destination);
+            sub.start(now); sub.stop(now + 0.16);
+
+            // 2. Uppercut rising whoosh
+            if (isUppercut) {
+                const sw = audioCtx.createOscillator();
+                const swG = audioCtx.createGain();
+                sw.type = 'triangle';
+                sw.frequency.setValueAtTime(240, now);
+                sw.frequency.exponentialRampToValueAtTime(1220, now + 0.18);
+                swG.gain.setValueAtTime(0.32, now);
+                swG.gain.exponentialRampToValueAtTime(0.001, now + 0.19);
+                sw.connect(swG); swG.connect(audioCtx.destination);
+                sw.start(now); sw.stop(now + 0.2);
+            }
+
+            // 3. Weapon signature synthesis
+            if (weaponId === 'chicken') {
+                const sq = audioCtx.createOscillator();
+                const sqG = audioCtx.createGain();
+                sq.type = 'triangle';
+                sq.frequency.setValueAtTime(680, now);
+                sq.frequency.exponentialRampToValueAtTime(1400, now + 0.06);
+                sq.frequency.exponentialRampToValueAtTime(520, now + 0.14);
+                sqG.gain.setValueAtTime(0.24, now);
+                sqG.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+                sq.connect(sqG); sqG.connect(audioCtx.destination);
+                sq.start(now); sq.stop(now + 0.16);
+            } else if (weaponId === 'pan') {
+                const cl = audioCtx.createOscillator();
+                const clG = audioCtx.createGain();
+                cl.type = 'square';
+                cl.frequency.setValueAtTime(950, now);
+                cl.frequency.exponentialRampToValueAtTime(410, now + 0.21);
+                clG.gain.setValueAtTime(0.22, now);
+                clG.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+                cl.connect(clG); clG.connect(audioCtx.destination);
+                cl.start(now); cl.stop(now + 0.23);
+            } else if (weaponId === 'thunder' || state.isOverdrive) {
+                const th = audioCtx.createOscillator();
+                const thG = audioCtx.createGain();
+                th.type = 'sawtooth';
+                th.frequency.setValueAtTime(880, now);
+                th.frequency.linearRampToValueAtTime(120, now + 0.14);
+                thG.gain.setValueAtTime(0.25, now);
+                thG.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+                th.connect(thG); thG.connect(audioCtx.destination);
+                th.start(now); th.stop(now + 0.16);
+            }
+
+            // 4. Musical pentatonic combo chime
+            const idx = Math.min(PENTATONIC.length - 1, Math.floor(combo / 2));
+            const chime = audioCtx.createOscillator();
+            const cG = audioCtx.createGain();
+            chime.type = 'triangle';
+            chime.frequency.setValueAtTime(PENTATONIC[idx] * (isCrit ? 1.5 : 1), now);
+            cG.gain.setValueAtTime(0.15, now);
+            cG.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
+            chime.connect(cG); cG.connect(audioCtx.destination);
+            chime.start(now); chime.stop(now + 0.12);
+        }
+
+        function playSpecialSFX(type) {
+            if (state.muted) return;
+            ensureAudio();
+            if (!audioCtx) return;
+            const now = audioCtx.currentTime;
+
+            if (type === 'siren') {
+                const osc = audioCtx.createOscillator();
+                const g = audioCtx.createGain();
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(660, now);
+                osc.frequency.linearRampToValueAtTime(880, now + 0.12);
+                osc.frequency.linearRampToValueAtTime(660, now + 0.24);
+                g.gain.setValueAtTime(0.18, now);
+                g.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
+                osc.connect(g); g.connect(audioCtx.destination);
+                osc.start(now); osc.stop(now + 0.27);
+            } else if (type === 'caught') {
+                [190, 145, 95].forEach((f, i) => {
+                    const t = now + i * 0.06;
+                    const osc = audioCtx.createOscillator();
+                    const g = audioCtx.createGain();
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(f, t);
+                    osc.frequency.linearRampToValueAtTime(f * 0.55, t + 0.22);
+                    g.gain.setValueAtTime(0.26, t);
+                    g.gain.exponentialRampToValueAtTime(0.001, t + 0.24);
+                    osc.connect(g); g.connect(audioCtx.destination);
+                    osc.start(t); osc.stop(t + 0.25);
+                });
+            } else if (type === 'fanfare') {
+                [523.25, 659.25, 783.99, 1046.50, 1318.51].forEach((f, i) => {
+                    const t = now + i * 0.045;
+                    const osc = audioCtx.createOscillator();
+                    const g = audioCtx.createGain();
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(f, t);
+                    g.gain.setValueAtTime(0.22, t);
+                    g.gain.exponentialRampToValueAtTime(0.001, t + 0.25);
+                    osc.connect(g); g.connect(audioCtx.destination);
+                    osc.start(t); osc.stop(t + 0.26);
+                });
+            } else if (type === 'ko') {
+                const sub = audioCtx.createOscillator();
+                const g = audioCtx.createGain();
+                sub.type = 'sawtooth';
+                sub.frequency.setValueAtTime(185, now);
+                sub.frequency.exponentialRampToValueAtTime(24, now + 0.65);
+                g.gain.setValueAtTime(0.55, now);
+                g.gain.exponentialRampToValueAtTime(0.001, now + 0.68);
+                sub.connect(g); g.connect(audioCtx.destination);
+                sub.start(now); sub.stop(now + 0.7);
+            }
+        }
+
+        function triggerHaptic(pattern) {
+            if (navigator.vibrate) {
+                try { navigator.vibrate(pattern); } catch (_) {}
+            }
+        }
+
+        // ============================================================================
+        // RESPONSIVE RETINA CANVAS & GEOMETRY
+        // ============================================================================
+        let viewW = 360;
+        let viewH = 640;
+
+        function resizeCanvas() {
+            const rect = stage.getBoundingClientRect();
+            const dpr = Math.min(window.devicePixelRatio || 1, 2);
+            viewW = rect.width;
+            viewH = rect.height;
+            canvas.width = viewW * dpr;
+            canvas.height = viewH * dpr;
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        }
+        window.addEventListener('resize', resizeCanvas);
+
+        function getBagGeometry() {
+            const ropeLen = viewH * 0.22;
+            const bagW = Math.min(viewW * 0.56, 232);
+            const bagH = Math.min(viewH * 0.46, 276);
+            const centerX = viewW / 2 + Math.sin(bag.angle) * (ropeLen + bagH * 0.45) + bag.offX;
+            const centerY = ropeLen + bagH * 0.5 + bag.offY;
+            return { ropeLen, bagW, bagH, centerX, centerY };
+        }
+
+        function getCurrentWeapon() {
+            if (state.isOverdrive) return WEAPON_TIERS[3];
+            for (let i = WEAPON_TIERS.length - 1; i >= 0; i--) {
+                if (state.combo >= WEAPON_TIERS[i].minCombo) return WEAPON_TIERS[i];
+            }
+            return WEAPON_TIERS[0];
+        }
+
+        function getActiveSkin() {
+            const found = BAG_SKINS.find(s => s.id === state.selectedSkinId);
+            if (found && state.lifetimeHits >= found.reqHits) return found;
+            return BAG_SKINS[0];
+        }
+
+        function getDamageStage() {
+            if (state.score >= 15000) return 3;
+            if (state.score >= 8000)  return 2;
+            if (state.score >= 3000)  return 1;
+            return 0;
+        }
+
+        // ============================================================================
+        // CORE SMASH & UPPERCUT ACTION
+        // ============================================================================
+        function executeSmash(clientX, clientY, isUppercut = false, trailPoints = null) {
+            if (state.phase === 'gameover' || state.phase === 'ko_finisher') return;
+
+            const now = performance.now();
+
+            // Instant zero-menu start on first tap or uppercut
+            if (state.phase === 'ready') {
+                state.phase = 'playing';
+                document.getElementById('startPrompt').classList.add('hidden');
+                weakSpot.nextSpawnAt = now + 850;
+            }
+
+            const rect = canvas.getBoundingClientRect();
+            const { bagW, bagH, centerX, centerY } = getBagGeometry();
+            const tapX = clientX !== undefined ? clientX - rect.left : centerX + (Math.random() - 0.5) * (bagW * 0.45);
+            const tapY = clientY !== undefined ? clientY - rect.top : centerY + (Math.random() - 0.5) * (bagH * 0.35);
+
+            // Uppercut Trail Visual
+            if (isUppercut) {
+                uppercutTrails.push({
+                    pts: trailPoints && trailPoints.length >= 2
+                        ? trailPoints
+                        : [{ x: tapX, y: tapY + 80 }, { x: tapX, y: tapY - 30 }],
+                    life: 1.0
+                });
+            }
+
+            // --- RISK-REWARD HAZARD SHIELD PENALTY ---
+            if (hazard.phase === 'active') {
+                if (now - hazard.caughtCooldown > 350) {
+                    hazard.caughtCooldown = now;
+                    state.combo = 0;
+                    state.redFlash = 0.58;
+                    state.shake = 24;
+                    playSpecialSFX('caught');
+                    triggerHaptic(85);
+
+                    popups.push({
+                        x: viewW * 0.5,
+                        y: centerY - bagH * 0.3,
+                        vx: 0,
+                        vy: -1.8,
+                        text: '🚨 CAUGHT! COMBO LOST!',
+                        color: '#fb7185',
+                        scale: 1.35,
+                        life: 1.25
+                    });
+                }
+                syncHUD(now);
+                return;
+            }
+
+            // --- CHECK WEAK-SPOT CRIT RING ---
+            let hitWeakSpot = false;
+            if (weakSpot.active) {
+                const wsX = centerX + weakSpot.relX * bagW;
+                const wsY = centerY + weakSpot.relY * bagH;
+                const dist = Math.hypot(tapX - wsX, tapY - wsY);
+                if (dist <= Math.max(48, bagW * 0.25) || clientX === undefined || isUppercut) {
+                    hitWeakSpot = true;
+                    weakSpot.active = false;
+                    weakSpot.nextSpawnAt = now + 1700 + Math.random() * 1100;
+                }
+            }
+
+            // --- COMBO & LIFETIME HITS ---
+            if (now - state.lastHitAt < 1350) {
+                state.combo++;
+            } else {
+                state.combo = 1;
+            }
+            if (isUppercut) state.combo += 2;   // +3 total combo on Uppercut
+            if (hitWeakSpot) state.combo += 4;  // +5 total combo on Weak-Spot Crit
+
+            state.lastHitAt = now;
+            state.runHits++;
+            state.lifetimeHits++;
+            writeStorage('thwackLifetimeHits', state.lifetimeHits);
+
+            if (state.combo > state.maxCombo) state.maxCombo = state.combo;
+
+            // Weapon Evolution Check
+            const weapon = getCurrentWeapon();
+            if (WEAPON_TIERS.indexOf(weapon) > WEAPON_TIERS.indexOf(state.peakWeapon)) {
+                state.peakWeapon = weapon;
+                popups.push({
+                    x: viewW * 0.5,
+                    y: viewH * 0.18,
+                    vx: 0,
+                    vy: -1.4,
+                    text: `${weapon.icon} ${weapon.name}!`,
+                    color: '#00f5d4',
+                    scale: 1.38,
+                    life: 1.15
+                });
+            }
+
+            // Overdrive Gauge Charge
+            if (!state.isOverdrive) {
+                const odGain = (hitWeakSpot ? 18 : 0) + (isUppercut ? 10 : 4.5);
+                state.overdriveMeter = Math.min(100, state.overdriveMeter + odGain);
+                if (state.overdriveMeter >= 100) {
+                    activateOverdrive(now);
+                }
+            }
+
+            // Score Calculation
+            const isCrit = hitWeakSpot || state.isOverdrive || Math.random() < 0.14;
+            const odMult = state.isOverdrive ? 3 : 1;
+            const sdMult = state.isSuddenDeath ? 2 : 1;
+            const basePts = isUppercut ? 350 : 30;
+            const critBonus = hitWeakSpot ? 500 : 0;
+            const earned = (basePts * weapon.mult * odMult * sdMult * (isCrit ? 2 : 1)) + critBonus;
+            state.score += earned;
+
+            // Spring-Pendulum Physics Impulse
+            const dx = tapX - centerX;
+            const pushDir = dx === 0 ? (Math.random() > 0.5 ? 1 : -1) : -Math.sign(dx);
+            const power = (isUppercut ? 1.75 : (hitWeakSpot ? 1.6 : (isCrit ? 1.28 : 1.0))) * (state.isOverdrive ? 1.15 : 1.0);
+
+            if (isUppercut) {
+                bag.velY -= 44;
+                bag.velX += pushDir * 14;
+                bag.angVel += pushDir * 0.18;
+                bag.scaleX = 0.74;
+                bag.scaleY = 1.36;
+            } else {
+                bag.angVel += pushDir * 0.14 * power;
+                bag.velX += pushDir * 28 * power;
+                bag.velY -= 12 * power;
+                bag.scaleX = 1.26 * Math.min(1.34, power);
+                bag.scaleY = 0.76 / Math.min(1.34, power);
+            }
+
+            bag.faceState = (isCrit || isUppercut) ? 'dizzy' : 'ouch';
+            bag.faceTimer = (isCrit || isUppercut) ? 34 : 16;
+
+            if (Math.random() < 0.30 || hitWeakSpot || isUppercut) {
+                const t = TARGETS[state.targetIdx];
+                bag.quip = isUppercut ? 'TO THE MOON!!' : t.quips[Math.floor(Math.random() * t.quips.length)];
+                bag.quipTimer = 48;
+            }
+
+            // Screen Shake, Zoom Punch & Hit-Stop
+            state.shake = isUppercut ? 22 : (hitWeakSpot ? 20 : (isCrit ? 12 : 6.5));
+            state.zoomPunch = isUppercut || hitWeakSpot ? 1.055 : 1.022;
+            if (hitWeakSpot || isUppercut) state.hitStop = 3;
+
+            // Haptic Pulse
+            triggerHaptic(isUppercut || hitWeakSpot ? [18, 25, 25] : 12);
+
+            // Comic Impact Callouts ('THWACK!', 'CRIT!', 'UPPERCUT!')
+            let label = isCrit ? `THWACK! +${earned}` : `+${earned}`;
+            if (isUppercut) label = `⬆️ UPPERCUT! +${earned}`;
+            else if (hitWeakSpot) label = `🎯 CRIT! +${earned}`;
+            else if (state.isOverdrive) label = `⚡ THWACK! +${earned}`;
+
+            popups.push({
+                x: tapX,
+                y: tapY - 12,
+                vx: (Math.random() - 0.5) * 3.0,
+                vy: isUppercut ? -6.2 : (-4.5 - Math.random() * 1.8),
+                text: label,
+                color: isUppercut ? '#fbbf24' : (hitWeakSpot ? '#00f5d4' : (isCrit ? '#fde047' : '#ffffff')),
+                scale: isUppercut || hitWeakSpot ? 1.45 : (isCrit ? 1.2 : 1.0),
+                life: 1.0
+            });
+
+            // Shockwave Ring
+            rings.push({
+                x: tapX,
+                y: tapY,
+                r: 10,
+                maxR: isUppercut ? 175 : (hitWeakSpot ? 145 : (isCrit ? 105 : 68)),
+                color: isUppercut ? '#fbbf24' : (hitWeakSpot ? '#00f5d4' : weapon.color),
+                alpha: 0.95
+            });
+
+            if (weapon.id === 'thunder' || state.isOverdrive || hitWeakSpot || isUppercut) {
+                spawnLightning(tapX, tapY);
+            }
+
+            // Particle Burst
+            const pCount = isUppercut || hitWeakSpot ? 24 : (isCrit ? 15 : 8);
+            const palette = ['#ffd60a', '#ff2a85', '#00f5d4', '#ffffff', weapon.color];
+            for (let i = 0; i < pCount; i++) {
+                const a = (Math.PI * 2 * i) / pCount + (Math.random() - 0.5) * 0.4;
+                const spd = (4.5 + Math.random() * 9.0) * Math.min(1.35, power);
+                particles.push({
+                    x: tapX,
+                    y: tapY,
+                    vx: Math.cos(a) * spd,
+                    vy: Math.sin(a) * spd - (isUppercut ? 4.5 : 2.0),
+                    size: 4.5 + Math.random() * 5.5,
+                    color: palette[Math.floor(Math.random() * palette.length)],
+                    star: Math.random() < 0.48,
+                    rot: Math.random() * Math.PI * 2,
+                    vRot: (Math.random() - 0.5) * 0.35,
+                    life: 1.0
+                });
+            }
+
+            weaponSlash = {
+                x: tapX,
+                y: tapY,
+                icon: isUppercut ? '🥊' : weapon.icon,
+                angle: isUppercut ? 0 : (pushDir > 0 ? -0.45 : 0.45),
+                life: 1.0
+            };
+
+            playHitSFX(weapon.id, isCrit, isUppercut, state.combo);
+            syncHUD(now);
+        }
+
+        function activateOverdrive(now) {
+            state.isOverdrive = true;
+            state.freezeEndAt = now + 2000;      // 2.0s Time Freeze!
+            state.overdriveEndAt = now + 6000;   // 6.0s Overdrive duration
+            appShell.classList.add('overdrive-mode');
+            playSpecialSFX('fanfare');
+            triggerHaptic([20, 30, 40]);
+
+            popups.push({
+                x: viewW * 0.5,
+                y: viewH * 0.24,
+                vx: 0,
+                vy: -1.1,
+                text: '❄️ TIME-FREEZE OVERDRIVE! 3X! 🔥',
+                color: '#00f5d4',
+                scale: 1.42,
+                life: 1.4
+            });
+        }
+
+        function spawnLightning(tx, ty) {
+            const pts = [{ x: tx + (Math.random() - 0.5) * 130, y: 0 }];
+            for (let i = 1; i < 5; i++) {
+                const t = i / 5;
+                pts.push({
+                    x: pts[0].x + (tx - pts[0].x) * t + (Math.random() - 0.5) * 50,
+                    y: ty * t
+                });
+            }
+            pts.push({ x: tx, y: ty });
+            lightningBolts.push({ pts, life: 1.0 });
+        }
+
+        // ============================================================================
+        // INDEPENDENT MULTI-TOUCH POINTER TRACKING & SWIPE UPPERCUTS
+        // ============================================================================
+        canvas.addEventListener('pointerdown', (e) => {
+            e.preventDefault();
+            const now = performance.now();
+            const rect = canvas.getBoundingClientRect();
+            activePointers.set(e.pointerId, {
+                startX: e.clientX,
+                startY: e.clientY,
+                startTime: now,
+                swiped: false,
+                trail: [{ x: e.clientX - rect.left, y: e.clientY - rect.top }]
+            });
+            executeSmash(e.clientX, e.clientY, false);
+        });
+
+        canvas.addEventListener('pointermove', (e) => {
+            const info = activePointers.get(e.pointerId);
+            if (!info) return;
+            e.preventDefault();
+
+            const rect = canvas.getBoundingClientRect();
+            info.trail.push({ x: e.clientX - rect.left, y: e.clientY - rect.top });
+            if (info.trail.length > 8) info.trail.shift();
+
+            if (!info.swiped) {
+                const dy = e.clientY - info.startY;
+                const dtMs = performance.now() - info.startTime;
+                if (dy < -42 && dtMs <= 280) {
+                    info.swiped = true;
+                    executeSmash(e.clientX, e.clientY, true, [...info.trail]);
+                }
+            }
+        });
+
+        function clearPointer(e) {
+            activePointers.delete(e.pointerId);
+        }
+        canvas.addEventListener('pointerup', clearPointer);
+        canvas.addEventListener('pointercancel', clearPointer);
+
+        // Desktop Keyboard Fallback
+        window.addEventListener('keydown', (e) => {
+            if ((e.code === 'Space' || e.code === 'Enter' || e.code === 'ArrowUp') && !e.repeat) {
+                e.preventDefault();
+                if (state.phase === 'gameover') return;
+                executeSmash(undefined, undefined, e.code === 'ArrowUp');
+            }
+        });
+
+        // Background Tab Pause Handling (Prevents timer jumps)
+        let prevTime = performance.now();
+        let pausedAt = 0;
+
+        document.addEventListener('visibilitychange', () => {
+            const now = performance.now();
+            if (document.hidden) {
+                pausedAt = now;
+                activePointers.clear();
+            } else if (pausedAt > 0) {
+                const pauseDuration = now - pausedAt;
+                prevTime = now;
+                if (state.lastHitAt > 0) state.lastHitAt += pauseDuration;
+                if (state.isOverdrive) {
+                    state.freezeEndAt += pauseDuration;
+                    state.overdriveEndAt += pauseDuration;
+                }
+                if (weakSpot.active) {
+                    weakSpot.spawnedAt += pauseDuration;
+                    weakSpot.expiresAt += pauseDuration;
+                } else if (weakSpot.nextSpawnAt > 0) {
+                    weakSpot.nextSpawnAt += pauseDuration;
+                }
+                pausedAt = 0;
+            }
+        });
+
+        // ============================================================================
+        // MAIN GAME & PHYSICS LOOP
+        // ============================================================================
+        function update(now) {
+            if (document.hidden) {
+                prevTime = now;
+                return;
+            }
+
+            const rawDt = Math.min((now - prevTime) / 1000, 0.05);
+            prevTime = now;
+
+            if (state.hitStop > 0) {
+                state.hitStop--;
+                return;
+            }
+
+            state.breathePhase += rawDt * 2.6;
+            state.spinnerAngle += rawDt * 5.2;
+
+            // --- KO FINISHER SLOW-MO ORBIT LAUNCH AT 0.0s ---
+            if (state.phase === 'ko_finisher') {
+                state.koTimer -= rawDt;
+                bag.koX += bag.koVx * rawDt * 18;
+                bag.koY += bag.koVy * rawDt * 18;
+                bag.koRot += rawDt * 9;
+                state.shake = Math.max(0, state.shake - rawDt * 30);
+
+                if (state.koTimer <= 0) {
+                    finalizeGameOver();
+                }
+                updateFX(rawDt);
+                return;
+            }
+
+            // --- ACTIVE 30.0s BLITZ ---
+            if (state.phase === 'playing') {
+                state.elapsedPlayTime += rawDt;
+                const timeFrozen = state.isOverdrive && now < state.freezeEndAt;
+
+                if (!timeFrozen) {
+                    state.timeLeft -= rawDt;
+                    if (state.timeLeft <= 0) {
+                        state.timeLeft = 0;
+                        triggerSuddenDeathKO();
+                        return;
+                    }
+                }
+
+                // Sudden Death Final 3.0s
+                if (state.timeLeft <= 3.0 && !state.isSuddenDeath) {
+                    state.isSuddenDeath = true;
+                    appShell.classList.add('sudden-death-mode');
+                    hazard.phase = 'idle';
+                    popups.push({
+                        x: viewW * 0.5,
+                        y: viewH * 0.25,
+                        vx: 0,
+                        vy: -1.0,
+                        text: '🔥 SUDDEN DEATH 2X FRENZY! 🔥',
+                        color: '#fb7185',
+                        scale: 1.38,
+                        life: 1.2
+                    });
+                }
+
+                // Risk-Reward Hazard Shield State Machine
+                updateHazardShield(rawDt);
+
+                // Shrinking Weak-Spot Crit Ring Spawner
+                if (!weakSpot.active && now >= weakSpot.nextSpawnAt && hazard.phase === 'idle') {
+                    weakSpot.active = true;
+                    weakSpot.relX = (Math.random() - 0.5) * 0.50;
+                    weakSpot.relY = (Math.random() - 0.5) * 0.42;
+                    weakSpot.spawnedAt = now;
+                    weakSpot.expiresAt = now + 1150;
+                } else if (weakSpot.active && (now >= weakSpot.expiresAt || hazard.phase !== 'idle')) {
+                    weakSpot.active = false;
+                    weakSpot.nextSpawnAt = now + 1500 + Math.random() * 1200;
+                }
+            }
+
+            // Overdrive Decay
+            if (state.isOverdrive) {
+                const rem = state.overdriveEndAt - now;
+                if (rem <= 0) {
+                    state.isOverdrive = false;
+                    state.overdriveMeter = 0;
+                    appShell.classList.remove('overdrive-mode');
+                } else {
+                    state.overdriveMeter = (rem / 6000) * 100;
+                }
+            } else if (state.overdriveMeter > 0 && state.phase === 'playing') {
+                state.overdriveMeter = Math.max(0, state.overdriveMeter - rawDt * 4.5);
+            }
+
+            // Combo Timeout
+            if (state.combo > 0 && now - state.lastHitAt > 1350) {
+                state.combo = 0;
+            }
+
+            // Bag Spring-Pendulum Physics
+            const idleTargetAngle = state.phase === 'ready' ? Math.sin(state.breathePhase) * 0.045 : 0;
+            bag.angVel = (bag.angVel - 0.095 * (bag.angle - idleTargetAngle)) * 0.87;
+            bag.angle += bag.angVel;
+
+            bag.velX = (bag.velX - bag.offX * 0.24) * 0.76;
+            bag.velY = (bag.velY - bag.offY * 0.24) * 0.76;
+            bag.offX += bag.velX;
+            bag.offY += bag.velY;
+
+            // Squash & Stretch Spring
+            bag.sVelX = (bag.sVelX + (1 - bag.scaleX) * 0.28) * 0.70;
+            bag.sVelY = (bag.sVelY + (1 - bag.scaleY) * 0.28) * 0.70;
+            bag.scaleX += bag.sVelX;
+            bag.scaleY += bag.sVelY;
+
+            if (bag.faceTimer > 0) {
+                bag.faceTimer--;
+                if (bag.faceTimer === 0) {
+                    bag.faceState = getDamageStage() >= 3 ? 'dizzy' : 'smug';
+                }
+            }
+            if (bag.quipTimer > 0) bag.quipTimer--;
+
+            state.shake = state.shake > 0.3 ? state.shake * 0.8 : 0;
+            state.zoomPunch += (1 - state.zoomPunch) * 0.22;
+            if (state.redFlash > 0) state.redFlash = Math.max(0, state.redFlash - rawDt * 1.8);
+
+            updateFX(rawDt);
+            syncHUD(now);
+        }
+
+        function updateHazardShield(dt) {
+            if (state.isSuddenDeath || state.isOverdrive) {
+                hazard.phase = 'idle';
+                return;
+            }
+
+            if (hazard.phase === 'idle') {
+                if (state.elapsedPlayTime >= hazard.nextTriggerAt) {
+                    hazard.phase = 'caution';
+                    hazard.timer = 0.55;
+                    playSpecialSFX('siren');
+                }
+            } else if (hazard.phase === 'caution') {
+                hazard.timer -= dt;
+                if (hazard.timer <= 0) {
+                    hazard.phase = 'active';
+                    hazard.timer = 0.85;
+                }
+            } else if (hazard.phase === 'active') {
+                hazard.timer -= dt;
+                if (hazard.timer <= 0) {
+                    hazard.phase = 'idle';
+                    hazard.nextTriggerAt = state.elapsedPlayTime + 4.5 + Math.random() * 2.0;
+                    state.score += 250;
+                    const { centerX, centerY } = getBagGeometry();
+                    popups.push({
+                        x: centerX,
+                        y: centerY - 50,
+                        vx: 0,
+                        vy: -2.2,
+                        text: '🕵️ +250 SNEAKY!',
+                        color: '#34d399',
+                        scale: 1.25,
+                        life: 1.1
+                    });
+                }
+            }
+        }
+
+        function updateFX(dt) {
+            for (let i = particles.length - 1; i >= 0; i--) {
+                const p = particles[i];
+                p.x += p.vx;
+                p.y += p.vy;
+                p.vy += 0.46;
+                p.rot += p.vRot;
+                p.life -= 0.036;
+                if (p.life <= 0) particles.splice(i, 1);
+            }
+
+            for (let i = popups.length - 1; i >= 0; i--) {
+                const ft = popups[i];
+                ft.x += ft.vx;
+                ft.y += ft.vy;
+                ft.vy *= 0.93;
+                ft.life -= 0.028;
+                if (ft.life <= 0) popups.splice(i, 1);
+            }
+
+            for (let i = rings.length - 1; i >= 0; i--) {
+                const r = rings[i];
+                r.r += (r.maxR - r.r) * 0.25;
+                r.alpha -= 0.07;
+                if (r.alpha <= 0) rings.splice(i, 1);
+            }
+
+            for (let i = lightningBolts.length - 1; i >= 0; i--) {
+                lightningBolts[i].life -= 0.14;
+                if (lightningBolts[i].life <= 0) lightningBolts.splice(i, 1);
+            }
+
+            for (let i = uppercutTrails.length - 1; i >= 0; i--) {
+                uppercutTrails[i].life -= 0.09;
+                if (uppercutTrails[i].life <= 0) uppercutTrails.splice(i, 1);
+            }
+
+            if (weaponSlash) {
+                weaponSlash.life -= 0.14;
+                if (weaponSlash.life <= 0) weaponSlash = null;
+            }
+        }
+
+        function triggerSuddenDeathKO() {
+            state.phase = 'ko_finisher';
+            state.isSuddenDeath = false;
+            state.isOverdrive = false;
+            hazard.phase = 'idle';
+            appShell.classList.remove('sudden-death-mode', 'overdrive-mode');
+
+            const { centerX, centerY } = getBagGeometry();
+            bag.koLaunched = true;
+            bag.koX = centerX;
+            bag.koY = centerY;
+            bag.koVx = (Math.random() > 0.5 ? 1 : -1) * 14;
+            bag.koVy = -42;
+            bag.koRot = 0;
+
+            state.koTimer = 0.85;
+            state.shake = 28;
+            playSpecialSFX('ko');
+            triggerHaptic(85);
+
+            popups.push({
+                x: viewW * 0.5,
+                y: viewH * 0.36,
+                vx: 0,
+                vy: -1.5,
+                text: '💥 KO!! TO ORBIT!! 💥',
+                color: '#ffd60a',
+                scale: 1.65,
+                life: 1.3
+            });
+
+            rings.push({
+                x: centerX,
+                y: centerY,
+                r: 15,
+                maxR: 240,
+                color: '#ffd60a',
+                alpha: 1.0
+            });
+        }
+
+        // ============================================================================
+        // RENDER LOOP
+        // ============================================================================
+        function drawStar(cx, cy, rOuter, rInner, color) {
+            let rot = (Math.PI / 2) * 3;
+            const step = Math.PI / 5;
+            ctx.beginPath();
+            ctx.moveTo(cx, cy - rOuter);
+            for (let i = 0; i < 5; i++) {
+                ctx.lineTo(cx + Math.cos(rot) * rOuter, cy + Math.sin(rot) * rOuter);
+                rot += step;
+                ctx.lineTo(cx + Math.cos(rot) * rInner, cy + Math.sin(rot) * rInner);
+                rot += step;
+            }
+            ctx.closePath();
+            ctx.fillStyle = color;
+            ctx.fill();
+        }
+
+        function render(now) {
+            ctx.clearRect(0, 0, viewW, viewH);
+            ctx.save();
+
+            // Camera Zoom-Punch & Screen Shake
+            ctx.translate(viewW / 2, viewH / 2);
+            ctx.scale(state.zoomPunch, state.zoomPunch);
+            ctx.translate(-viewW / 2, -viewH / 2);
+
+            if (state.shake > 0) {
+                ctx.translate((Math.random() - 0.5) * state.shake * 2, (Math.random() - 0.5) * state.shake * 2);
+            }
+
+            const { ropeLen, bagW, bagH } = getBagGeometry();
+            const target = TARGETS[state.targetIdx];
+            const skin = getActiveSkin();
+            const dmgStage = getDamageStage();
+
+            // --- 1. HANGING CHAIN & BAG ---
+            ctx.save();
+            if (bag.koLaunched) {
+                ctx.translate(bag.koX, bag.koY);
+                ctx.rotate(bag.koRot);
+            } else {
+                ctx.translate(viewW / 2, 0);
+                ctx.rotate(bag.angle);
+
+                // Steel Chain
+                ctx.strokeStyle = '#94a3b8';
+                ctx.lineWidth = 7;
+                ctx.setLineDash([11, 6]);
+                ctx.beginPath();
+                ctx.moveTo(0, 0);
+                ctx.lineTo(0, ropeLen);
+                ctx.stroke();
+                ctx.setLineDash([]);
+
+                // Carabiner Ring
+                ctx.fillStyle = '#e2e8f0';
+                ctx.strokeStyle = '#090514';
+                ctx.lineWidth = 3;
+                ctx.beginPath();
+                ctx.arc(0, ropeLen, 11, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+
+                ctx.translate(bag.offX, ropeLen + bagH * 0.5 + bag.offY);
+                ctx.scale(bag.scaleX, bag.scaleY);
+            }
+
+            // Overdrive Hyper-Aura
+            if (state.isOverdrive) {
+                ctx.save();
+                ctx.shadowColor = '#00f5d4';
+                ctx.shadowBlur = 35;
+                ctx.strokeStyle = '#ffd60a';
+                ctx.lineWidth = 10;
+                ctx.beginPath();
+                ctx.roundRect(-bagW / 2 - 5, -bagH / 2 - 5, bagW + 10, bagH + 10, bagW * 0.44);
+                ctx.stroke();
+                ctx.restore();
+            }
+
+            // Hard Comic Drop Shadow
+            ctx.fillStyle = '#090514';
+            ctx.beginPath();
+            ctx.roundRect(-bagW / 2 + 9, -bagH / 2 + 11, bagW, bagH, bagW * 0.42);
+            ctx.fill();
+
+            // Bag Skin Gradient Body
+            const grad = ctx.createLinearGradient(-bagW / 2, -bagH / 2, bagW / 2, bagH / 2);
+            grad.addColorStop(0, skin.top);
+            grad.addColorStop(0.5, skin.mid);
+            grad.addColorStop(1, skin.bot);
+
+            ctx.fillStyle = grad;
+            ctx.strokeStyle = skin.rim;
+            ctx.lineWidth = 6;
+            ctx.beginPath();
+            ctx.roundRect(-bagW / 2, -bagH / 2, bagW, bagH, bagW * 0.42);
+            ctx.fill();
+            ctx.stroke();
+
+            // Gloss Highlight
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.22)';
+            ctx.beginPath();
+            ctx.roundRect(-bagW * 0.36, -bagH * 0.38, bagW * 0.12, bagH * 0.68, 18);
+            ctx.fill();
+
+            // Top & Bottom Heavy Caps
+            ctx.fillStyle = '#1e293b';
+            ctx.strokeStyle = '#090514';
+            ctx.lineWidth = 3.5;
+            ctx.beginPath();
+            ctx.roundRect(-bagW * 0.38, -bagH / 2 - 3, bagW * 0.76, 20, 9);
+            ctx.roundRect(-bagW * 0.38, bagH / 2 - 17, bagW * 0.76, 20, 9);
+            ctx.fill();
+            ctx.stroke();
+
+            // --- 2. TARGET FACE & 4 PROGRESSIVE DAMAGE STAGES ---
+            drawTargetAndDamageStages(bagW, bagH, target, dmgStage, now);
+
+            // --- 3. RISK-REWARD HAZARD SHIELD OVERLAY ---
+            if (hazard.phase === 'caution' || hazard.phase === 'active') {
+                const isCrimson = hazard.phase === 'active';
+                const pulse = 1 + Math.sin(now * 0.03) * 0.06;
+                ctx.save();
+                ctx.scale(pulse, pulse);
+                ctx.fillStyle = isCrimson ? 'rgba(244, 63, 94, 0.36)' : 'rgba(251, 191, 36, 0.25)';
+                ctx.strokeStyle = isCrimson ? '#ff2a5f' : '#fbbf24';
+                ctx.lineWidth = isCrimson ? 9 : 6;
+                ctx.shadowColor = isCrimson ? '#ff2a5f' : '#fbbf24';
+                ctx.shadowBlur = 24;
+                ctx.beginPath();
+                ctx.roundRect(-bagW / 2 - 8, -bagH / 2 - 8, bagW + 16, bagH + 16, bagW * 0.44);
+                ctx.fill();
+                ctx.stroke();
+
+                ctx.font = '56px sans-serif';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(isCrimson ? '🛑' : '⚠️', 0, 0);
+                ctx.restore();
+            }
+
+            // --- 4. SHRINKING WEAK-SPOT CRIT RETICLE RING ---
+            if (weakSpot.active && state.phase === 'playing') {
+                const wx = weakSpot.relX * bagW;
+                const wy = weakSpot.relY * bagH;
+                const remainingRatio = Math.max(0, (weakSpot.expiresAt - now) / 1150);
+
+                ctx.save();
+                ctx.translate(wx, wy);
+
+                // Shrinking outer timing ring
+                ctx.strokeStyle = '#ffd60a';
+                ctx.lineWidth = 3;
+                ctx.beginPath();
+                ctx.arc(0, 0, 22 + remainingRatio * 24, 0, Math.PI * 2);
+                ctx.stroke();
+
+                // Core crit target
+                ctx.fillStyle = 'rgba(0, 245, 212, 0.32)';
+                ctx.strokeStyle = '#00f5d4';
+                ctx.lineWidth = 4;
+                ctx.beginPath();
+                ctx.arc(0, 0, 26, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+
+                ctx.fillStyle = '#ffd60a';
+                ctx.font = 'bold 12px "Space Grotesk", sans-serif';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText('CRIT!', 0, 0);
+                ctx.restore();
+            }
+
+            // --- 5. COMICAL QUIP SPEECH BUBBLE ---
+            if (bag.quipTimer > 0 && bag.quip && !bag.koLaunched) {
+                ctx.save();
+                ctx.translate(bagW * 0.36, -bagH * 0.36);
+                ctx.font = 'bold 12px "Space Grotesk", sans-serif';
+                const tw = ctx.measureText(bag.quip).width;
+                const bw = Math.max(92, tw + 18);
+
+                ctx.fillStyle = '#ffffff';
+                ctx.strokeStyle = '#090514';
+                ctx.lineWidth = 3;
+                ctx.beginPath();
+                ctx.roundRect(-12, -18, bw, 30, 11);
+                ctx.fill();
+                ctx.stroke();
+
+                ctx.fillStyle = '#090514';
+                ctx.textAlign = 'left';
+                ctx.fillText(bag.quip, -3, -3);
+                ctx.restore();
+            }
+
+            ctx.restore(); // End Bag Transform
+
+            // --- 6. UPPERCUT SWIPE TRAILS, LIGHTNING, RINGS, PARTICLES & POPUPS ---
+            uppercutTrails.forEach(tr => {
+                if (tr.pts.length < 2) return;
+                ctx.save();
+                ctx.strokeStyle = '#ffd60a';
+                ctx.shadowColor = '#fbbf24';
+                ctx.shadowBlur = 18;
+                ctx.lineCap = 'round';
+                ctx.lineJoin = 'round';
+                ctx.lineWidth = 10 * tr.life;
+                ctx.globalAlpha = tr.life;
+                ctx.beginPath();
+                tr.pts.forEach((p, idx) => idx === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y));
+                ctx.stroke();
+                ctx.restore();
+            });
+
+            lightningBolts.forEach(bolt => {
+                ctx.save();
+                ctx.strokeStyle = '#00f5d4';
+                ctx.shadowColor = '#00f5d4';
+                ctx.shadowBlur = 16;
+                ctx.lineWidth = 5 * bolt.life;
+                ctx.globalAlpha = bolt.life;
+                ctx.beginPath();
+                bolt.pts.forEach((pt, idx) => idx === 0 ? ctx.moveTo(pt.x, pt.y) : ctx.lineTo(pt.x, pt.y));
+                ctx.stroke();
+                ctx.restore();
+            });
+
+            rings.forEach(r => {
+                ctx.save();
+                ctx.strokeStyle = r.color;
+                ctx.globalAlpha = Math.max(0, r.alpha);
+                ctx.lineWidth = 5;
+                ctx.beginPath();
+                ctx.arc(r.x, r.y, r.r, 0, Math.PI * 2);
+                ctx.stroke();
+                ctx.restore();
+            });
+
+            particles.forEach(p => {
+                ctx.save();
+                ctx.translate(p.x, p.y);
+                ctx.rotate(p.rot);
+                ctx.globalAlpha = Math.max(0, p.life);
+                if (p.star) {
+                    drawStar(0, 0, p.size * 1.4, p.size * 0.6, p.color);
+                } else {
+                    ctx.fillStyle = p.color;
+                    ctx.beginPath();
+                    ctx.arc(0, 0, p.size, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+                ctx.restore();
+            });
+
+            if (weaponSlash) {
+                ctx.save();
+                ctx.translate(weaponSlash.x, weaponSlash.y);
+                ctx.rotate(weaponSlash.angle);
+                const s = 0.85 + Math.sin(weaponSlash.life * Math.PI) * 0.65;
+                ctx.scale(s, s);
+                ctx.font = '64px sans-serif';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(weaponSlash.icon, 0, 0);
+                ctx.restore();
+            }
+
+            popups.forEach(ft => {
+                ctx.save();
+                ctx.translate(ft.x, ft.y);
+                ctx.scale(ft.scale, ft.scale);
+                ctx.globalAlpha = Math.min(1, ft.life * 1.3);
+                ctx.font = '30px "Bangers", cursive';
+                ctx.textAlign = 'center';
+                ctx.lineWidth = 5;
+                ctx.strokeStyle = '#090514';
+                ctx.strokeText(ft.text, 0, 0);
+                ctx.fillStyle = ft.color;
+                ctx.fillText(ft.text, 0, 0);
+                ctx.restore();
+            });
+
+            if (state.redFlash > 0) {
+                ctx.fillStyle = '#f43f5e';
+                ctx.globalAlpha = state.redFlash;
+                ctx.fillRect(0, 0, viewW, viewH);
+                ctx.globalAlpha = 1;
+            }
+
+            ctx.restore();
+        }
+
+        function drawTargetAndDamageStages(bagW, bagH, target, dmgStage, now) {
+            ctx.save();
+            ctx.translate(0, -bagH * 0.04);
+            const r = bagW * 0.29;
+
+            // Stage 1+: Scuffs & Sweat Drops
+            if (dmgStage >= 1) {
+                ctx.fillStyle = 'rgba(15, 10, 30, 0.35)';
+                ctx.beginPath();
+                ctx.arc(-bagW * 0.28, -bagH * 0.22, 12, 0, Math.PI * 2);
+                ctx.arc(bagW * 0.26, bagH * 0.14, 15, 0, Math.PI * 2);
+                ctx.fill();
+
+                const sweatY = Math.sin(now * 0.012) * 5;
+                ctx.fillStyle = '#38bdf8';
+                ctx.beginPath();
+                ctx.arc(-bagW * 0.38, -bagH * 0.12 + sweatY, 5, 0, Math.PI * 2);
+                ctx.arc(bagW * 0.38, -bagH * 0.18 - sweatY, 4.5, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            // Stage 3: Swollen Bump on Bag
+            if (dmgStage >= 3) {
+                ctx.fillStyle = '#f43f5e';
+                ctx.strokeStyle = '#090514';
+                ctx.lineWidth = 3.5;
+                ctx.beginPath();
+                ctx.arc(bagW * 0.16, -bagH * 0.42, 18, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+            }
+
+            // Target Portrait or Cartoon Face
+            if (state.customPhoto) {
+                ctx.fillStyle = '#ffffff';
+                ctx.strokeStyle = '#090514';
+                ctx.lineWidth = 4.5;
+                ctx.beginPath();
+                ctx.arc(0, 0, r, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+
+                ctx.save();
+                ctx.beginPath();
+                ctx.arc(0, 0, r - 2, 0, Math.PI * 2);
+                ctx.clip();
+                ctx.drawImage(state.customPhoto, -r, -r, r * 2, r * 2);
+                ctx.restore();
+            } else if (target.id === 'spinner') {
+                ctx.save();
+                ctx.rotate(state.spinnerAngle);
+                for (let i = 0; i < 8; i++) {
+                    const a = (i * Math.PI) / 4;
+                    ctx.fillStyle = `rgba(255,255,255,${0.25 + (i / 8) * 0.75})`;
+                    ctx.beginPath();
+                    ctx.arc(Math.cos(a) * (r * 0.85), Math.sin(a) * (r * 0.85), 7.5, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+                ctx.restore();
+                ctx.fillStyle = '#ffffff';
+                ctx.font = 'bold 21px "Space Grotesk", sans-serif';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText('99%', 0, 0);
+            } else {
+                ctx.fillStyle = target.id === 'bug' ? '#bbf7d0' : '#fef08a';
+                ctx.strokeStyle = '#090514';
+                ctx.lineWidth = 4;
+                ctx.beginPath();
+                ctx.arc(0, 0, r, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+
+                // Stage 3 Black Eye Patch
+                if (dmgStage >= 3) {
+                    ctx.fillStyle = 'rgba(49, 16, 66, 0.75)';
+                    ctx.beginPath();
+                    ctx.arc(r * 0.36, -r * 0.14, 15, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+
+                const ex = r * 0.36;
+                const ey = -r * 0.14;
+                ctx.strokeStyle = '#090514';
+                ctx.lineWidth = 3.8;
+
+                if (bag.faceState === 'ouch') {
+                    ctx.beginPath();
+                    ctx.moveTo(-ex - 8, ey - 6); ctx.lineTo(-ex + 4, ey); ctx.lineTo(-ex - 8, ey + 6);
+                    ctx.moveTo(ex + 8, ey - 6); ctx.lineTo(ex - 4, ey); ctx.lineTo(ex + 8, ey + 6);
+                    ctx.stroke();
+                } else if (bag.faceState === 'dizzy' || dmgStage >= 3) {
+                    [-ex, ex].forEach(x => {
+                        ctx.beginPath();
+                        ctx.moveTo(x - 6, ey - 6); ctx.lineTo(x + 6, ey + 6);
+                        ctx.moveTo(x + 6, ey - 6); ctx.lineTo(x - 6, ey + 6);
+                        ctx.stroke();
+                    });
+                } else {
+                    ctx.fillStyle = '#ffffff';
+                    ctx.beginPath();
+                    ctx.arc(-ex, ey, 9.5, 0, Math.PI * 2);
+                    ctx.arc(ex, ey, 9.5, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.stroke();
+
+                    ctx.fillStyle = '#090514';
+                    ctx.beginPath();
+                    ctx.arc(-ex, ey, 4.2, 0, Math.PI * 2);
+                    ctx.arc(ex, ey, 4.2, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+
+                // Stage 2+: Crooked Glasses
+                if (dmgStage >= 2) {
+                    ctx.save();
+                    ctx.rotate(0.18);
+                    ctx.strokeStyle = '#090514';
+                    ctx.lineWidth = 3;
+                    ctx.strokeRect(-ex - 11, ey - 9, 22, 16);
+                    ctx.strokeRect(ex - 11, ey - 9, 22, 16);
+                    ctx.beginPath();
+                    ctx.moveTo(-ex + 11, ey - 2); ctx.lineTo(ex - 11, ey - 2);
+                    ctx.stroke();
+                    ctx.restore();
+                }
+
+                // Mouth
+                ctx.beginPath();
+                if (bag.faceState !== 'smug' || dmgStage >= 2) {
+                    ctx.fillStyle = '#991b1b';
+                    ctx.ellipse(0, r * 0.36, 12, 14, 0, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.stroke();
+                } else {
+                    ctx.arc(0, r * 0.22, 16, 0.12 * Math.PI, 0.88 * Math.PI);
+                    ctx.stroke();
+                }
+            }
+
+            // Stage 2+: Cartoon Bandages
+            if (dmgStage >= 2) {
+                ctx.save();
+                ctx.translate(-bagW * 0.24, bagH * 0.16);
+                ctx.rotate(-0.45);
+                ctx.fillStyle = '#fed7aa';
+                ctx.strokeStyle = '#7c2d12';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.roundRect(-18, -6, 36, 12, 4);
+                ctx.fill();
+                ctx.stroke();
+                ctx.restore();
+
+                ctx.save();
+                ctx.translate(bagW * 0.25, -bagH * 0.22);
+                ctx.rotate(0.55);
+                ctx.fillStyle = '#fed7aa';
+                ctx.strokeStyle = '#7c2d12';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.roundRect(-16, -5, 32, 10, 4);
+                ctx.fill();
+                ctx.stroke();
+                ctx.restore();
+            }
+
+            // Stage 3: Orbiting Dizzy Stars
+            if (dmgStage >= 3) {
+                for (let s = 0; s < 3; s++) {
+                    const orbitA = now * 0.006 + (s * Math.PI * 2) / 3;
+                    const sx = Math.cos(orbitA) * (bagW * 0.36);
+                    const sy = -bagH * 0.48 + Math.sin(orbitA) * 10;
+                    drawStar(sx, sy, 9, 4, '#ffd60a');
+                }
+            }
+
+            // Nameplate Tag
+            const plateText = state.customPhoto ? state.customName.toUpperCase() : target.name.toUpperCase();
+            const pw = bagW * 0.86;
+            ctx.fillStyle = '#ffd60a';
+            ctx.strokeStyle = '#090514';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.roundRect(-pw / 2, bagH * 0.28, pw, 26, 8);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.fillStyle = '#090514';
+            ctx.font = 'bold 11.5px "Space Grotesk", sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(plateText, 0, bagH * 0.28 + 13);
+
+            ctx.restore();
+        }
+
+        // ============================================================================
+        // HUD SYNC, CUSTOMIZATION & 1080x1350 SOCIAL MEME SCORECARD
+        // ============================================================================
+        function syncHUD(now = performance.now()) {
+            document.getElementById('scoreText').textContent = state.score.toLocaleString();
+
+            const liveBest = Math.max(state.bestScore, state.score);
+            document.getElementById('bestHudVal').textContent = liveBest.toLocaleString();
+
+            const targetGhost = state.bestScore > 0 ? state.bestScore : 10000;
+            const ghostPct = Math.min(100, Math.round((state.score / targetGhost) * 100));
+            document.getElementById('rivalGhostBar').style.width = `${ghostPct}%`;
+            document.getElementById('rivalPctLabel').textContent = state.score > state.bestScore && state.bestScore > 0
+                ? '👑 NEW BEST!'
+                : `${ghostPct}%`;
+
+            const timerText = document.getElementById('timerText');
+            const timerPill = document.getElementById('timerPill');
+            const isFrozen = state.isOverdrive && now < state.freezeEndAt;
+
+            if (isFrozen) {
+                timerText.textContent = '❄️ FREEZE';
+                timerPill.className = 'glass-hud border-cyan-400 bg-cyan-950/80 px-3 py-1 rounded-2xl text-center shrink-0 animate-urgent';
+            } else {
+                timerText.textContent = state.timeLeft.toFixed(1) + 's';
+                if (state.timeLeft <= 3.0 && state.phase === 'playing') {
+                    timerPill.className = 'glass-hud border-rose-500 bg-rose-600/80 px-3 py-1 rounded-2xl text-center shrink-0 animate-urgent';
+                } else {
+                    timerPill.className = 'glass-hud border-rose-500/50 bg-rose-950/65 px-3 py-1 rounded-2xl text-center shrink-0';
+                }
+            }
+
+            const wp = getCurrentWeapon();
+            const comboTag = state.combo > 1 ? ` • ${state.combo}x` : '';
+            document.getElementById('weaponHudText').textContent = `${wp.icon} ${wp.name} (${wp.mult}x)${comboTag}`;
+            document.getElementById('overdriveFill').style.width = `${state.overdriveMeter}%`;
+            document.getElementById('overdriveStatusText').textContent = state.isOverdrive
+                ? '🔥 3X OD!'
+                : `OD ${Math.floor(state.overdriveMeter)}%`;
+
+            const hazardBanner = document.getElementById('hazardBanner');
+            const hazardBannerBox = document.getElementById('hazardBannerBox');
+            if (hazard.phase === 'caution') {
+                hazardBanner.classList.remove('hidden');
+                hazardBannerBox.className = 'brutal-btn bg-amber-300 text-slate-950 px-4 py-1.5 rounded-2xl font-arcade text-xl sm:text-2xl tracking-wider';
+                hazardBannerBox.textContent = '⚠️ CAREFUL... HR APPROACHING!';
+            } else if (hazard.phase === 'active') {
+                hazardBanner.classList.remove('hidden');
+                hazardBannerBox.className = 'brutal-btn bg-rose-600 text-white px-4 py-1.5 rounded-2xl font-arcade text-xl sm:text-2xl tracking-wider animate-urgent';
+                hazardBannerBox.textContent = '🚨 BOSS LOOKING! HANDS OFF!';
+            } else {
+                hazardBanner.classList.add('hidden');
+            }
+        }
+
+        function cycleTarget() {
+            state.customPhoto = null;
+            state.targetIdx = (state.targetIdx + 1) % TARGETS.length;
+            const t = TARGETS[state.targetIdx];
+            document.getElementById('targetEmoji').textContent = t.emoji;
+            document.getElementById('targetLabel').textContent = t.name;
+        }
+
+        function cycleBagSkin() {
+            const unlocked = BAG_SKINS.filter(s => state.lifetimeHits >= s.reqHits);
+            const curIdx = unlocked.findIndex(s => s.id === state.selectedSkinId);
+            const nextSkin = unlocked[(curIdx + 1) % unlocked.length];
+            state.selectedSkinId = nextSkin.id;
+            writeStorage('thwackSelectedSkin', nextSkin.id);
+
+            document.getElementById('skinIcon').textContent = nextSkin.icon;
+            document.getElementById('skinNameShort').textContent = nextSkin.short;
+
+            popups.push({
+                x: viewW * 0.5,
+                y: viewH * 0.24,
+                vx: 0,
+                vy: -1.2,
+                text: `${nextSkin.icon} ${nextSkin.name.toUpperCase()}`,
+                color: '#ffd60a',
+                scale: 1.15,
+                life: 0.9
+            });
+        }
+
+        document.getElementById('photoInput').addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (ev) => {
+                const img = new Image();
+                img.onload = () => {
+                    state.customPhoto = img;
+                    const cleanName = file.name.replace(/\.[^/.]+$/, '').slice(0, 16) || 'Custom Nemesis';
+                    state.customName = cleanName;
+                    document.getElementById('targetEmoji').textContent = '📸';
+                    document.getElementById('targetLabel').textContent = cleanName;
+                };
+                img.src = ev.target.result;
+            };
+            reader.readAsDataURL(file);
+        });
+
+        function calculateRank(score) {
+            if (score >= 22000) return 'S+';
+            if (score >= 14000) return 'S';
+            if (score >= 8500)  return 'A';
+            if (score >= 4000)  return 'B';
+            return 'C';
+        }
+
+        function renderMemeScorecardDataURL(rank) {
+            const W = 1080;
+            const H = 1350;
+            const off = document.createElement('canvas');
+            off.width = W;
+            off.height = H;
+            const c = off.getContext('2d');
+
+            // 1. Deep Cosmic Arcade Backdrop
+            const bg = c.createLinearGradient(0, 0, W, H);
+            bg.addColorStop(0, '#1e1b4b');
+            bg.addColorStop(0.55, '#110b29');
+            bg.addColorStop(1, '#070512');
+            c.fillStyle = bg;
+            c.fillRect(0, 0, W, H);
+
+            // Halftone Dots
+            c.fillStyle = 'rgba(255, 255, 255, 0.06)';
+            for (let gx = 40; gx < W; gx += 44) {
+                for (let gy = 40; gy < H; gy += 44) {
+                    c.beginPath();
+                    c.arc(gx, gy, 3.5, 0, Math.PI * 2);
+                    c.fill();
+                }
+            }
+
+            // Outer Gold Neo-Brutalist Frame
+            c.strokeStyle = '#fbbf24';
+            c.lineWidth = 22;
+            c.strokeRect(24, 24, W - 48, H - 48);
+
+            // 2. Top Brand Header
+            c.textAlign = 'center';
+            c.fillStyle = '#fbbf24';
+            c.font = '136px "Bangers", cursive';
+            c.fillText('THWACK!', W / 2, 175);
+
+            c.fillStyle = '#38bdf8';
+            c.font = 'bold 34px "Space Grotesk", sans-serif';
+            c.fillText('30-SECOND STRESS SMASHER • MY SCORECARD', W / 2, 232);
+
+            // 3. Center Battered Target Portrait
+            const target = TARGETS[state.targetIdx];
+            const tName = state.customPhoto ? state.customName : target.name;
+            const cx = W / 2;
+            const cy = 510;
+            const r = 195;
+
+            c.save();
+            c.shadowColor = '#00f5d4';
+            c.shadowBlur = 45;
+            c.fillStyle = '#312e81';
+            c.beginPath();
+            c.arc(cx, cy, r, 0, Math.PI * 2);
+            c.fill();
+            c.restore();
+
+            c.lineWidth = 14;
+            c.strokeStyle = '#00f5d4';
+            c.beginPath();
+            c.arc(cx, cy, r, 0, Math.PI * 2);
+            c.stroke();
+
+            if (state.customPhoto) {
+                c.save();
+                c.beginPath();
+                c.arc(cx, cy, r - 6, 0, Math.PI * 2);
+                c.clip();
+                c.drawImage(state.customPhoto, cx - r, cy - r, r * 2, r * 2);
+                c.restore();
+            } else {
+                c.font = '205px sans-serif';
+                c.textAlign = 'center';
+                c.textBaseline = 'middle';
+                c.fillText(target.emoji, cx, cy + 8);
+            }
+
+            // Battered Cartoon Bandage Stamp over Target
+            c.save();
+            c.translate(cx + 115, cy - 110);
+            c.rotate(0.45);
+            c.fillStyle = '#fed7aa';
+            c.strokeStyle = '#7c2d12';
+            c.lineWidth = 6;
+            c.beginPath();
+            c.roundRect(-75, -24, 150, 48, 12);
+            c.fill();
+            c.stroke();
+            c.restore();
+
+            // Target Nameplate
+            c.fillStyle = '#fbbf24';
+            c.strokeStyle = '#090514';
+            c.lineWidth = 8;
+            c.beginPath();
+            c.roundRect(cx - 280, cy + 165, 560, 74, 20);
+            c.fill();
+            c.stroke();
+
+            c.fillStyle = '#090514';
+            c.font = 'bold 36px "Space Grotesk", sans-serif';
+            c.textAlign = 'center';
+            c.textBaseline = 'middle';
+            c.fillText(tName.toUpperCase(), cx, cy + 202);
+
+            // 4. Giant Score & Stats Strip
+            c.textBaseline = 'alphabetic';
+            c.fillStyle = '#94a3b8';
+            c.font = 'bold 30px "Space Grotesk", sans-serif';
+            c.fillText('FINAL STRESS SMASH SCORE', W / 2, 835);
+
+            c.fillStyle = '#ffffff';
+            c.font = '148px "Bangers", cursive';
+            c.fillText(state.score.toLocaleString(), W / 2, 975);
+
+            c.fillStyle = '#f472b6';
+            c.font = 'bold 38px "Space Grotesk", sans-serif';
+            c.fillText(`MAX COMBO: ${state.maxCombo}x   •   ${state.peakWeapon.icon} ${state.peakWeapon.name}`, W / 2, 1042);
+
+            // 5. Rank Stamp + Share Prompt + Clear, Safe-Area Creator Footer
+            // Keep all footer text comfortably inside the gold frame so it remains
+            // visible in cropped social previews and on compressed messaging apps.
+            c.fillStyle = '#fbbf24';
+            c.strokeStyle = '#090514';
+            c.lineWidth = 10;
+            c.beginPath();
+            c.roundRect(110, 1080, 165, 165, 30);
+            c.fill();
+            c.stroke();
+
+            c.fillStyle = '#090514';
+            c.font = '112px "Bangers", cursive';
+            c.textAlign = 'center';
+            c.textBaseline = 'alphabetic';
+            c.fillText(rank, 192, 1198);
+
+            c.textAlign = 'left';
+            c.fillStyle = '#ffffff';
+            c.font = 'bold 40px "Space Grotesk", sans-serif';
+            c.fillText('CAN YOU BEAT MY', 315, 1148);
+            c.fillStyle = '#00f5d4';
+            c.font = 'bold 44px "Space Grotesk", sans-serif';
+            c.fillText('THWACK! SCORE?! 👊', 315, 1208);
+
+            // Footer divider and creator credit are part of the generated PNG.
+            c.strokeStyle = 'rgba(148, 163, 184, 0.45)';
+            c.lineWidth = 3;
+            c.beginPath();
+            c.moveTo(150, 1260);
+            c.lineTo(930, 1260);
+            c.stroke();
+
+            c.textAlign = 'center';
+            c.fillStyle = '#94a3b8';
+            c.font = 'bold 22px "Space Grotesk", sans-serif';
+            c.fillText('PLAY THE 30-SECOND STRESS SMASHER', W / 2, 1290);
+            c.fillStyle = '#fbbf24';
+            c.font = 'bold 27px "Space Grotesk", sans-serif';
+            c.fillText('Developed by @shubhamlashkan', W / 2, 1320);
+
+            return off.toDataURL('image/png');
+        }
+
+        function finalizeGameOver() {
+            state.phase = 'gameover';
+
+            const isNewRecord = state.score > state.bestScore && state.score > 0;
+            if (isNewRecord) {
+                state.bestScore = state.score;
+                writeStorage('thwackBestScore', state.bestScore);
+            }
+
+            const rank = calculateRank(state.score);
+            document.getElementById('finalRankStamp').textContent = rank;
+            document.getElementById('finalScoreVal').textContent = state.score.toLocaleString();
+            document.getElementById('finalComboVal').textContent = state.maxCombo + 'x';
+            document.getElementById('finalBestVal').textContent = state.bestScore.toLocaleString();
+            document.getElementById('finalHitsVal').textContent = state.runHits;
+
+            const ribbon = document.getElementById('newRecordRibbon');
+            if (isNewRecord) ribbon.classList.remove('hidden');
+            else ribbon.classList.add('hidden');
+
+            // Lifetime Hits Skin Unlock Progress
+            const nextLocked = BAG_SKINS.find(s => state.lifetimeHits < s.reqHits);
+            if (nextLocked) {
+                const pct = Math.min(100, Math.round((state.lifetimeHits / nextLocked.reqHits) * 100));
+                document.getElementById('skinUnlockTitle').textContent = `🔓 NEXT: ${nextLocked.icon} ${nextLocked.name.toUpperCase()}`;
+                document.getElementById('skinUnlockCount').textContent = `${state.lifetimeHits} / ${nextLocked.reqHits} HITS`;
+                document.getElementById('skinUnlockBar').style.width = `${pct}%`;
+            } else {
+                document.getElementById('skinUnlockTitle').textContent = '👑 ALL BAG SKINS UNLOCKED!';
+                document.getElementById('skinUnlockCount').textContent = `${state.lifetimeHits.toLocaleString()} HITS`;
+                document.getElementById('skinUnlockBar').style.width = '100%';
+            }
+
+            // Generate 1080x1350 Scorecard PNG
+            const cardDataUrl = renderMemeScorecardDataURL(rank);
+            state.latestScorecardDataUrl = cardDataUrl;
+            document.getElementById('memeCardPreview').src = cardDataUrl;
+            document.getElementById('downloadCardLink').href = cardDataUrl;
+
+            document.getElementById('shareBtnText').textContent = 'SHARE SCORE CARD';
+            document.getElementById('gameOverModal').classList.remove('hidden');
+            playSpecialSFX('fanfare');
+        }
+
+        function resetRun(instantStart = false) {
+            state.phase = instantStart ? 'playing' : 'ready';
+            state.timeLeft = 30.0;
+            state.elapsedPlayTime = 0;
+            state.score = 0;
+            state.combo = 0;
+            state.maxCombo = 0;
+            state.runHits = 0;
+            state.peakWeapon = WEAPON_TIERS[0];
+            state.overdriveMeter = 0;
+            state.isOverdrive = false;
+            state.isSuddenDeath = false;
+
+            hazard.phase = 'idle';
+            hazard.nextTriggerAt = 4.5;
+
+            bag.angle = 0;
+            bag.angVel = 0;
+            bag.offX = 0;
+            bag.offY = 0;
+            bag.faceState = 'smug';
+            bag.koLaunched = false;
+
+            particles = [];
+            popups = [];
+            rings = [];
+            lightningBolts = [];
+            uppercutTrails = [];
+
+            appShell.classList.remove('overdrive-mode', 'sudden-death-mode');
+            document.getElementById('gameOverModal').classList.add('hidden');
+
+            if (instantStart) {
+                document.getElementById('startPrompt').classList.add('hidden');
+                weakSpot.nextSpawnAt = performance.now() + 850;
+            } else {
+                document.getElementById('startPrompt').classList.remove('hidden');
+            }
+            syncHUD();
+        }
+
+        async function shareScoreCard() {
+            const targetName = state.customPhoto ? state.customName : TARGETS[state.targetIdx].name;
+            const rank = calculateRank(state.score);
+            const gameUrl = window.location.href.split('#')[0];
+            const shareText = `👊 JUST THWACKED IT!\n\nI scored ${state.score.toLocaleString()} on THWACK! in 30 seconds.\n🏅 Rank: ${rank}  |  🔥 Best combo: ${state.maxCombo}x\n🎯 Target: ${targetName}\n\nThink you can beat my score? Play here: ${gameUrl}\n\n⚡ THWACK! — 30-Second Stress Smasher\nDeveloped by @shubhamlashkan`;
+            const shareBtnText = document.getElementById('shareBtnText');
+            const shareBtn = document.getElementById('shareScoreBtn');
+            shareBtn.disabled = true;
+            shareBtn.classList.add('opacity-70');
+
+            try {
+                // Prefer the native mobile share sheet and attach the scorecard when supported.
+                if (navigator.share) {
+                    let files = [];
+                    if (state.latestScorecardDataUrl && navigator.canShare) {
+                        try {
+                            const response = await fetch(state.latestScorecardDataUrl);
+                            const blob = await response.blob();
+                            const file = new File([blob], 'thwack-scorecard.png', { type: 'image/png' });
+                            if (navigator.canShare({ files: [file] })) files = [file];
+                        } catch (_) { /* Text + game link can still be shared. */ }
+                    }
+                    await navigator.share({
+                        title: `I scored ${state.score.toLocaleString()} on THWACK! 👊`,
+                        text: shareText,
+                        ...(files.length ? { files } : {})
+                    });
+                    shareBtnText.textContent = 'SHARED — NOW TAG A FRIEND!';
+                    return;
+                }
+
+                // Desktop fallback: download the image and copy a ready-to-post caption + game URL.
+                if (state.latestScorecardDataUrl) {
+                    const a = document.createElement('a');
+                    a.href = state.latestScorecardDataUrl;
+                    a.download = 'thwack-scorecard.png';
+                    document.body.appendChild(a);
+                    a.click();
+                    document.body.removeChild(a);
+                }
+                let copied = false;
+                try {
+                    if (navigator.clipboard && window.isSecureContext) {
+                        await navigator.clipboard.writeText(shareText);
+                        copied = true;
+                    }
+                } catch (_) {}
+                if (!copied) {
+                    const ta = document.createElement('textarea');
+                    ta.value = shareText;
+                    ta.style.position = 'fixed';
+                    ta.style.opacity = '0';
+                    document.body.appendChild(ta);
+                    ta.select();
+                    copied = document.execCommand('copy');
+                    document.body.removeChild(ta);
+                }
+                shareBtnText.textContent = copied ? 'PNG SAVED • CAPTION & LINK COPIED!' : 'PNG SAVED • COPY LINK: ' + gameUrl;
+            } catch (error) {
+                // A dismissed native share sheet is not an error; do not trigger surprise downloads.
+                if (error && error.name === 'AbortError') {
+                    shareBtnText.textContent = 'SHARE CANCELLED — TRY AGAIN';
+                } else {
+                    shareBtnText.textContent = 'SHARE UNAVAILABLE — SAVE PNG BELOW';
+                }
+            } finally {
+                shareBtn.disabled = false;
+                shareBtn.classList.remove('opacity-70');
+            }
+        }
+
+        function toggleMute() {
+            state.muted = !state.muted;
+            document.getElementById('muteBtn').textContent = state.muted ? '🔇' : '🔊';
+        }
+
+        // ============================================================================
+        // BOOT LOOP
+        // ============================================================================
+        function loop(now) {
+            update(now);
+            render(now);
+            requestAnimationFrame(loop);
+        }
+
+        window.onload = function () {
+            resizeCanvas();
+            const skin = getActiveSkin();
+            document.getElementById('skinIcon').textContent = skin.icon;
+            document.getElementById('skinNameShort').textContent = skin.short;
+            syncHUD();
+            requestAnimationFrame(loop);
+        };
+    </script>
+</body>
+</html>
