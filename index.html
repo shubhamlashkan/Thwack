@@ -2164,17 +2164,22 @@
             c.strokeStyle = 'rgba(148, 163, 184, 0.45)';
             c.lineWidth = 3;
             c.beginPath();
-            c.moveTo(150, 1260);
-            c.lineTo(930, 1260);
+            c.moveTo(300, 1248);
+            c.lineTo(930, 1248);
             c.stroke();
 
             c.textAlign = 'center';
             c.fillStyle = '#94a3b8';
             c.font = 'bold 22px "Space Grotesk", sans-serif';
-            c.fillText('PLAY THE 30-SECOND STRESS SMASHER', W / 2, 1290);
+            c.fillText('PLAY THE 30-SECOND STRESS SMASHER', W / 2, 1278);
             c.fillStyle = '#fbbf24';
             c.font = 'bold 27px "Space Grotesk", sans-serif';
-            c.fillText('Developed by @shubhamlashkan', W / 2, 1320);
+            const creatorCredit = 'Developed by @shubhamlashkan';
+            const creditMaxWidth = 860;
+            while (c.measureText(creatorCredit).width > creditMaxWidth && parseInt(c.font, 10) > 20) {
+                c.font = `bold ${parseInt(c.font, 10) - 1}px "Space Grotesk", sans-serif`;
+            }
+            c.fillText(creatorCredit, W / 2, 1308);
 
             return off.toDataURL('image/png');
         }
