@@ -30,3 +30,11 @@ Open `index.html` in a modern browser, or serve this folder with any static HTTP
 - Uploaded photos are processed locally in the browser and are not uploaded to a server.
 - The game stores personal best and lifetime progress in browser local storage.
 - Test on actual iOS Safari and Android Chrome before a broad public launch, especially photo selection and native image sharing.
+
+## Social link preview
+
+- `social-preview.png` is a 1200×630 preview image for link cards.
+- Open Graph and Twitter Card metadata are included in `index.html`.
+- The metadata currently contains `https://YOUR-VERCEL-PROJECT.vercel.app/social-preview.png` because the final Vercel hostname is not known yet. After deployment, replace `YOUR-VERCEL-PROJECT` in both `og:image` and `twitter:image` with the actual Vercel project hostname, then redeploy.
+- After redeployment, use the social platform's link-preview debugger or allow time for its cache to refresh.
+- The scorecard reuses the same vector target illustration drawn during gameplay; uploaded custom photos remain local to the browser.

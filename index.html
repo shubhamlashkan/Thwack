@@ -5,6 +5,20 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="mobile-web-app-capable" content="yes">
+    <meta name="theme-color" content="#110b29">
+    <meta name="description" content="30 seconds. Maximum destruction. Smash everyday stress, chase your best score, and share the chaos with friends in THWACK!">
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="THWACK!">
+    <meta property="og:title" content="THWACK! — 30-Second Stress Smasher">
+    <meta property="og:description" content="30 seconds. Maximum destruction. Pick your stress, smash it, and beat your best score.">
+    <meta property="og:image" content="https://YOUR-VERCEL-PROJECT.vercel.app/social-preview.png">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:image:alt" content="THWACK! — 30-Second Stress Smasher. Pick your stress. Then let it have it.">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="THWACK! — 30-Second Stress Smasher">
+    <meta name="twitter:description" content="30 seconds. Maximum destruction. Pick your stress, smash it, and beat your best score.">
+    <meta name="twitter:image" content="https://YOUR-VERCEL-PROJECT.vercel.app/social-preview.png">
     <title>THWACK! — 30-Second Stress Smasher</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -1627,7 +1641,8 @@
 
         // Draw the selected target as a recognizable prop/character on the punching bag.
         // Everything is vector-drawn so it stays crisp on high-DPI phones and needs no external assets.
-        function drawSelectedTargetArtwork(target, r, dmgStage, now) {
+        function drawSelectedTargetArtwork(target, r, dmgStage, now, drawContext = ctx) {
+            const ctx = drawContext;
             ctx.save();
             ctx.beginPath();
             ctx.arc(0, 0, r, 0, Math.PI * 2);
@@ -2055,19 +2070,28 @@
             c.arc(cx, cy, r, 0, Math.PI * 2);
             c.stroke();
 
+            c.save();
+            c.translate(cx, cy);
             if (state.customPhoto) {
+                // Match the in-game custom target crop and keep the player's photo local.
                 c.save();
                 c.beginPath();
-                c.arc(cx, cy, r - 6, 0, Math.PI * 2);
+                c.arc(0, 0, r - 6, 0, Math.PI * 2);
                 c.clip();
-                c.drawImage(state.customPhoto, cx - r, cy - r, r * 2, r * 2);
+                c.fillStyle = '#ffffff';
+                c.fillRect(-r, -r, r * 2, r * 2);
+                c.drawImage(state.customPhoto, -r, -r, r * 2, r * 2);
                 c.restore();
+                c.strokeStyle = '#090514';
+                c.lineWidth = 4.5;
+                c.beginPath();
+                c.arc(0, 0, r - 6, 0, Math.PI * 2);
+                c.stroke();
             } else {
-                c.font = '205px sans-serif';
-                c.textAlign = 'center';
-                c.textBaseline = 'middle';
-                c.fillText(target.emoji, cx, cy + 8);
+                // Reuse the exact illustrated alarm, laptop, QA engineer or boss from gameplay.
+                drawSelectedTargetArtwork(target, r - 8, 2, performance.now(), c);
             }
+            c.restore();
 
             // Battered Cartoon Bandage Stamp over Target
             c.save();
