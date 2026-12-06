@@ -12,9 +12,13 @@ This build intentionally has no backend, leaderboard, accounts, or challenge-lin
 ## Included changes
 - More compact layouts for narrow and short mobile screens.
 - Safe-area-aware, scrollable end-of-run panel and larger touch targets.
-- Mobile native share sheet with the scorecard image where supported.
+- One-tap sharing copies the caption and starts a scorecard PNG download.
+- Opens the native share sheet with the scorecard image, caption, and game URL where supported.
+- Fallback keeps the caption copied and image download available when native sharing is unsupported.
 - Share caption includes score, rank, combo, target, live game URL, and developer credit.
-- Desktop fallback downloads the scorecard and copies the caption/link.
 - Developer credit appears on the home screen and scorecard image.
 
 The share link uses the deployed page's current URL automatically. No domain or environment variables are needed.
+
+
+Note: Browsers control where downloaded files are stored. A website cannot silently save an image directly into a phone Photos/Gallery library on every platform; on some devices the user may need to confirm the download or save the image from the browser.

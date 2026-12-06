@@ -303,10 +303,6 @@
                     <!-- 1080x1350 Social-Ready Meme Scorecard Preview -->
                     <div class="mt-2.5 relative rounded-2xl overflow-hidden border-2 border-white/15 bg-slate-950 shadow-lg">
                         <img id="memeCardPreview" alt="THWACK! Viral Scorecard" class="w-full h-auto block max-h-[195px] object-contain mx-auto bg-slate-950">
-                        <a id="downloadCardLink" download="thwack-scorecard.png"
-                            class="absolute bottom-2 right-2 bg-slate-950/90 hover:bg-slate-900 text-white border border-white/25 px-2.5 py-1 rounded-lg text-[10px] font-extrabold uppercase tracking-wider flex items-center gap-1 cursor-pointer">
-                            ⬇️ Save PNG
-                        </a>
                     </div>
 
                     <!-- Action Buttons -->
@@ -2065,7 +2061,6 @@
             const cardDataUrl = renderMemeScorecardDataURL(rank);
             state.latestScorecardDataUrl = cardDataUrl;
             document.getElementById('memeCardPreview').src = cardDataUrl;
-            document.getElementById('downloadCardLink').href = cardDataUrl;
 
             document.getElementById('shareBtnText').textContent = 'SHARE SCORE CARD';
             document.getElementById('gameOverModal').classList.remove('hidden');
@@ -2123,60 +2118,81 @@
             shareBtn.disabled = true;
             shareBtn.classList.add('opacity-70');
 
+            const copyCaption = async () => {
+                if (navigator.clipboard && window.isSecureContext) {
+                    await navigator.clipboard.writeText(shareText);
+                    return true;
+                }
+                const ta = document.createElement('textarea');
+                ta.value = shareText;
+                ta.setAttribute('readonly', '');
+                ta.style.position = 'fixed';
+                ta.style.left = '-9999px';
+                document.body.appendChild(ta);
+                ta.select();
+                let copied = false;
+                try { copied = document.execCommand('copy'); } catch (_) {}
+                document.body.removeChild(ta);
+                return copied;
+            };
+
+            const downloadScorecard = () => {
+                if (!state.latestScorecardDataUrl) return false;
+                const a = document.createElement('a');
+                a.href = state.latestScorecardDataUrl;
+                a.download = 'thwack-scorecard.png';
+                a.style.display = 'none';
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                return true;
+            };
+
             try {
-                // Prefer the native mobile share sheet and attach the scorecard when supported.
+                // Start clipboard and file-save actions directly from the tap, then open
+                // the native share sheet in the same user gesture where possible.
+                const copyPromise = copyCaption().catch(() => false);
+                const downloadStarted = downloadScorecard();
+                let scorecardFile = null;
+                if (state.latestScorecardDataUrl && window.File && window.atob) {
+                    try {
+                        const base64 = state.latestScorecardDataUrl.split(',')[1];
+                        const binary = atob(base64);
+                        const bytes = new Uint8Array(binary.length);
+                        for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+                        scorecardFile = new File([bytes], 'thwack-scorecard.png', { type: 'image/png' });
+                    } catch (_) {}
+                }
+
+                const canShareImage = !!(scorecardFile && navigator.canShare && navigator.canShare({ files: [scorecardFile] }));
                 if (navigator.share) {
-                    let files = [];
-                    if (state.latestScorecardDataUrl && navigator.canShare) {
-                        try {
-                            const response = await fetch(state.latestScorecardDataUrl);
-                            const blob = await response.blob();
-                            const file = new File([blob], 'thwack-scorecard.png', { type: 'image/png' });
-                            if (navigator.canShare({ files: [file] })) files = [file];
-                        } catch (_) { /* Text + game link can still be shared. */ }
-                    }
-                    await navigator.share({
+                    const sharePayload = {
                         title: `I scored ${state.score.toLocaleString()} on THWACK! 👊`,
                         text: shareText,
-                        ...(files.length ? { files } : {})
-                    });
-                    shareBtnText.textContent = 'SHARED — NOW TAG A FRIEND!';
+                        url: gameUrl,
+                        ...(canShareImage ? { files: [scorecardFile] } : {})
+                    };
+                    // Call share before awaiting clipboard to preserve transient user activation.
+                    const sharePromise = navigator.share(sharePayload);
+                    const copied = await copyPromise;
+                    await sharePromise;
+                    shareBtnText.textContent = copied
+                        ? 'CAPTION COPIED • READY TO SHARE!'
+                        : 'SHARED • COPY CAPTION FROM SCORECARD';
                     return;
                 }
 
-                // Desktop fallback: download the image and copy a ready-to-post caption + game URL.
-                if (state.latestScorecardDataUrl) {
-                    const a = document.createElement('a');
-                    a.href = state.latestScorecardDataUrl;
-                    a.download = 'thwack-scorecard.png';
-                    document.body.appendChild(a);
-                    a.click();
-                    document.body.removeChild(a);
-                }
-                let copied = false;
-                try {
-                    if (navigator.clipboard && window.isSecureContext) {
-                        await navigator.clipboard.writeText(shareText);
-                        copied = true;
-                    }
-                } catch (_) {}
-                if (!copied) {
-                    const ta = document.createElement('textarea');
-                    ta.value = shareText;
-                    ta.style.position = 'fixed';
-                    ta.style.opacity = '0';
-                    document.body.appendChild(ta);
-                    ta.select();
-                    copied = document.execCommand('copy');
-                    document.body.removeChild(ta);
-                }
-                shareBtnText.textContent = copied ? 'PNG SAVED • CAPTION & LINK COPIED!' : 'PNG SAVED • COPY LINK: ' + gameUrl;
+                const copied = await copyPromise;
+                shareBtnText.textContent = copied
+                    ? (downloadStarted ? 'CAPTION COPIED • IMAGE DOWNLOAD STARTED' : 'CAPTION COPIED • READY TO POST')
+                    : 'SHARING NOT SUPPORTED — TRY ANOTHER BROWSER';
             } catch (error) {
-                // A dismissed native share sheet is not an error; do not trigger surprise downloads.
                 if (error && error.name === 'AbortError') {
-                    shareBtnText.textContent = 'SHARE CANCELLED — TRY AGAIN';
+                    // The user closing the native share sheet is normal; keep the
+                    // already-copied caption and downloaded scorecard available.
+                    shareBtnText.textContent = 'CAPTION COPIED • SHARE WHEN READY';
                 } else {
-                    shareBtnText.textContent = 'SHARE UNAVAILABLE — SAVE PNG BELOW';
+                    shareBtnText.textContent = 'SHARE FAILED • TRY AGAIN';
                 }
             } finally {
                 shareBtn.disabled = false;
