@@ -26,7 +26,7 @@
             height: 100dvh;
             overflow: hidden;
             overscroll-behavior: none;
-            touch-action: none;
+            touch-action: pan-y;
             background: #070512;
             font-family: 'Space Grotesk', sans-serif;
             color: #ffffff;
@@ -68,6 +68,33 @@
         #gameOverModal { overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
         #gameOverModal > div { max-height: calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 20px); overflow-y: auto; }
         #shareScoreBtn, #gameOverModal button[onclick="resetRun(true)"] { min-height: 48px; }
+        /* Pre-game setup: choose the target before the first hit. */
+        #setupScreen { z-index:25; touch-action: pan-y; background: radial-gradient(circle at 50% 0%, rgba(99,102,241,.22), transparent 55%), rgba(8,5,22,.96); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); }
+        .target-choice { position:relative; min-height:108px; overflow:hidden; border:1.5px solid rgba(255,255,255,.13); background:linear-gradient(145deg,rgba(35,27,70,.96),rgba(15,11,35,.98)); border-radius:18px; padding:10px; text-align:left; transition:border-color .15s,transform .15s,background .15s; }
+        .target-choice:active { transform:scale(.975); }
+        .target-choice[aria-pressed="true"] { border-color:#fbbf24; background:linear-gradient(145deg,rgba(91,58,16,.72),rgba(25,16,48,.98)); box-shadow:0 0 0 1px rgba(251,191,36,.28),0 8px 24px rgba(251,191,36,.1); }
+        .target-choice .choice-art { height:58px; display:flex; align-items:center; justify-content:center; margin-bottom:5px; }
+        .target-choice .choice-art svg { width:100%; height:58px; max-width:128px; overflow:visible; }
+        .target-choice .choice-title { display:block; color:#fff; font-size:12px; line-height:1.1; font-weight:900; }
+        .target-choice .choice-sub { display:block; color:#a5b4fc; font-size:9px; line-height:1.2; margin-top:3px; }
+        .target-choice .choice-check { position:absolute; right:8px; top:7px; width:18px; height:18px; display:none; align-items:center; justify-content:center; border-radius:50%; background:#fbbf24; color:#1c1235; font-size:12px; font-weight:900; }
+        .target-choice[aria-pressed="true"] .choice-check { display:flex; }
+        #customTargetCard { border:1.5px dashed rgba(103,232,249,.48); background:rgba(8,47,73,.24); border-radius:16px; min-height:58px; }
+        #customTargetCard.selected { border-style:solid; border-color:#67e8f9; background:rgba(8,47,73,.5); }
+        #customPhotoPreview { width:42px; height:42px; border-radius:10px; object-fit:cover; border:1px solid rgba(255,255,255,.25); }
+        @media (max-height: 740px) {
+            #setupScreen { padding-top:8px; padding-bottom:8px; }
+            #setupScreen .setup-heading { margin-bottom:8px; }
+            .target-choice { min-height:94px; padding:7px 9px; }
+            .target-choice .choice-art { height:46px; margin-bottom:3px; }
+            .target-choice .choice-art svg { height:46px; }
+            #customTargetCard { min-height:50px; }
+        }
+        @media (max-width: 360px) {
+            .target-choice .choice-title { font-size:11px; }
+            .target-choice .choice-sub { font-size:8px; }
+        }
+
         @media (max-width: 390px) {
             .app-shell > header { padding-left: 8px; padding-right: 8px; gap: 5px; }
             #targetCycleBtn { padding-left: 7px; padding-right: 7px; }
@@ -175,21 +202,12 @@
             <!-- Main Row: Target + Photo + Skin | 30.0s Timer | Score + Mute -->
             <div class="flex items-center justify-between gap-1.5">
                 
-                <!-- Left Controls: Target Switcher + Custom Photo + Skin Switcher -->
+                <!-- Selected target is chosen on the pre-game setup screen. -->
                 <div class="flex items-center gap-1 pointer-events-auto min-w-0">
-                    <button id="targetCycleBtn" onclick="cycleTarget()" title="Switch Stress Target"
-                        class="glass-hud hover:bg-white/10 px-2.5 py-1.5 rounded-xl flex items-center gap-1 text-xs font-extrabold text-amber-300 active:scale-95 transition cursor-pointer">
+                    <div class="glass-hud px-2.5 py-1.5 rounded-xl flex items-center gap-1 text-[10px] font-extrabold min-w-0">
                         <span id="targetEmoji">👔</span>
-                        <span id="targetLabel" class="max-w-[76px] sm:max-w-[106px] truncate text-white">Micromanager</span>
-                        <span class="text-[10px] text-amber-300">↻</span>
-                    </button>
-
-                    <label for="photoInput" title="Upload Custom Photo"
-                        class="glass-hud hover:bg-white/10 w-8 h-8 rounded-xl flex items-center justify-center text-sm cursor-pointer active:scale-95 transition shrink-0">
-                        📸
-                    </label>
-                    <input id="photoInput" type="file" accept="image/*" class="hidden">
-
+                        <span id="targetLabel" class="max-w-[90px] truncate text-white">The Micromanager</span>
+                    </div>
                     <button id="skinCycleBtn" onclick="cycleBagSkin()" title="Switch Unlocked Bag Skin"
                         class="glass-hud hover:bg-white/10 px-2 h-8 rounded-xl flex items-center gap-1 text-xs font-extrabold text-cyan-300 active:scale-95 transition cursor-pointer shrink-0">
                         <span id="skinIcon">🥊</span>
@@ -233,6 +251,61 @@
         <!-- 2. FULL-BLEED MULTI-TOUCH & SWIPE STAGE -->
         <main id="stage" class="relative flex-1 w-full overflow-hidden flex items-center justify-center">
             <canvas id="gameCanvas"></canvas>
+
+            <!-- Pre-game setup: pick a stress target or upload a personal one. -->
+            <section id="setupScreen" class="absolute inset-0 z-[25] flex flex-col items-center justify-center px-4 py-3 overflow-y-auto">
+                <div class="w-full max-w-[390px] my-auto">
+                    <div class="setup-heading text-center mb-3">
+                        <div class="inline-flex items-center gap-1.5 rounded-full border border-amber-300/30 bg-amber-300/10 px-3 py-1 text-[9px] font-black uppercase tracking-[.18em] text-amber-200">30 seconds • zero excuses</div>
+                        <h1 class="font-arcade text-4xl sm:text-5xl leading-none text-white mt-2 drop-shadow-[0_3px_0_#090514]">WHO'S GETTING <span class="text-amber-300">THWACKED?</span></h1>
+                        <p class="text-[11px] text-slate-300 mt-1.5">Pick your stress. Then let it have it.</p>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-2" id="targetChoices">
+                        <button type="button" class="target-choice" data-target="0" aria-pressed="true" onclick="selectTarget(0)">
+                            <span class="choice-check">✓</span>
+                            <div class="choice-art" aria-hidden="true">
+                                <svg viewBox="0 0 140 64" fill="none"><path d="M17 55h106" stroke="#64748b" stroke-width="3" stroke-linecap="round"/><rect x="39" y="13" width="62" height="39" rx="7" fill="#334155" stroke="#94a3b8" stroke-width="2"/><rect x="44" y="18" width="52" height="27" rx="3" fill="#172554"/><path d="M58 28h24M58 34h17" stroke="#67e8f9" stroke-width="2.5" stroke-linecap="round"/><path d="M27 18h18l-3 22H30z" fill="#fbbf24"/><path d="M31 15h10v6H31z" fill="#f59e0b"/><path d="M111 16l5 8-5 8-5-8z" fill="#fb7185"/><circle cx="111" cy="24" r="2" fill="#fff"/></svg>
+                            </div>
+                            <span class="choice-title">The Micromanager</span><span class="choice-sub">“Quick sync?” • Office chaos</span>
+                        </button>
+                        <button type="button" class="target-choice" data-target="1" aria-pressed="false" onclick="selectTarget(1)">
+                            <span class="choice-check">✓</span>
+                            <div class="choice-art" aria-hidden="true">
+                                <svg viewBox="0 0 140 64" fill="none"><path d="M70 8v6M70 50v6M24 32h7M109 32h7M38 13l5 5M97 46l5 5M102 13l-5 5M43 46l-5 5" stroke="#fbbf24" stroke-width="3" stroke-linecap="round"/><circle cx="70" cy="32" r="23" fill="#7c2d12" stroke="#fdba74" stroke-width="3"/><circle cx="70" cy="32" r="17" fill="#fed7aa"/><path d="M70 19v13l10 6" stroke="#7c2d12" stroke-width="3.5" stroke-linecap="round"/><path d="M54 11l-8-6M86 11l8-6" stroke="#fb7185" stroke-width="3" stroke-linecap="round"/><path d="M60 44h20" stroke="#9a3412" stroke-width="2" stroke-linecap="round"/></svg>
+                            </div>
+                            <span class="choice-title">Monday 6:00 AM</span><span class="choice-sub">Alarm is not your friend</span>
+                        </button>
+                        <button type="button" class="target-choice" data-target="2" aria-pressed="false" onclick="selectTarget(2)">
+                            <span class="choice-check">✓</span>
+                            <div class="choice-art" aria-hidden="true">
+                                <svg viewBox="0 0 140 64" fill="none"><rect x="25" y="8" width="90" height="48" rx="6" fill="#334155" stroke="#94a3b8" stroke-width="2.5"/><rect x="31" y="14" width="78" height="35" rx="3" fill="#0f172a"/><path d="M42 25h17M42 32h27M42 39h11" stroke="#67e8f9" stroke-width="2.5" stroke-linecap="round"/><circle cx="88" cy="31" r="10" stroke="#fbbf24" stroke-width="3" stroke-dasharray="45 18"/><path d="M115 56h-90l8 4h74z" fill="#64748b"/><text x="88" y="35" text-anchor="middle" font-size="9" font-weight="900" fill="#fef3c7">99%</text></svg>
+                            </div>
+                            <span class="choice-title">99% Loading</span><span class="choice-sub">Almost done. Never done.</span>
+                        </button>
+                        <button type="button" class="target-choice" data-target="3" aria-pressed="false" onclick="selectTarget(3)">
+                            <span class="choice-check">✓</span>
+                            <div class="choice-art" aria-hidden="true">
+                                <svg viewBox="0 0 140 64" fill="none"><rect x="19" y="8" width="102" height="49" rx="6" fill="#1e293b" stroke="#94a3b8" stroke-width="2"/><rect x="25" y="14" width="90" height="36" rx="3" fill="#071426"/><path d="M33 23h15l-4 5 4 5H33" stroke="#67e8f9" stroke-width="2.2" stroke-linejoin="round"/><path d="M55 23h22M55 29h31M33 40h35" stroke="#a78bfa" stroke-width="2.2" stroke-linecap="round"/><path d="M92 20l9 4v9c0 6-4 9-9 12-5-3-9-6-9-12v-9z" fill="#166534" stroke="#86efac" stroke-width="2"/><path d="M88 29l3 3 6-7" stroke="#dcfce7" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M13 57h114" stroke="#64748b" stroke-width="3" stroke-linecap="round"/></svg>
+                            </div>
+                            <span class="choice-title">Prod Bug Friday</span><span class="choice-sub">One tiny bug. Big outage.</span>
+                        </button>
+                    </div>
+
+                    <div class="mt-2.5">
+                        <input id="photoInput" type="file" accept="image/*" class="hidden">
+                        <button type="button" id="customTargetCard" onclick="document.getElementById('photoInput').click()" class="w-full flex items-center gap-3 px-3 py-2 text-left">
+                            <img id="customPhotoPreview" class="hidden" alt="Your uploaded target preview">
+                            <span id="customPhotoPlaceholder" class="w-[42px] h-[42px] rounded-xl bg-cyan-950/70 border border-cyan-300/20 flex items-center justify-center text-xl">📸</span>
+                            <span class="min-w-0 flex-1"><span id="customTargetTitle" class="block text-[11px] font-extrabold text-cyan-100">Or upload your own target</span><span id="customTargetHint" class="block text-[9px] text-slate-400 mt-0.5">Use a photo of your personal nemesis</span></span>
+                            <span class="text-cyan-200 text-lg">＋</span>
+                        </button>
+                    </div>
+
+                    <button type="button" onclick="startGame()" class="brutal-btn w-full mt-3 rounded-2xl bg-amber-300 text-slate-950 font-arcade text-2xl tracking-wider py-3">LET'S THWACK! <span aria-hidden="true">👊</span></button>
+                    <div class="text-center text-[9px] font-bold text-slate-500 mt-2">Two-thumb tapping • Flick up for an uppercut • Developed by <span class="text-amber-300">@shubhamlashkan</span></div>
+                </div>
+            </section>
 
             <!-- Hazard Shield Banner (BOSS LOOKING!) -->
             <div id="hazardBanner" class="hidden pointer-events-none absolute top-3 left-1/2 -translate-x-1/2 z-20 w-[90%] max-w-[330px] text-center">
@@ -316,6 +389,9 @@
                         <button onclick="resetRun(true)"
                             class="brutal-btn w-full py-3 rounded-2xl bg-amber-300 hover:bg-amber-200 text-slate-950 font-arcade text-2xl tracking-wider cursor-pointer">
                             ⚡ THWACK AGAIN
+                        </button>
+                        <button onclick="changeTarget()" class="w-full py-2 rounded-xl border border-white/15 bg-white/5 text-slate-300 font-extrabold text-[10px] tracking-wide hover:bg-white/10">
+                            CHANGE STRESS TARGET
                         </button>
                     </div>
                 </div>
@@ -681,12 +757,8 @@
 
             const now = performance.now();
 
-            // Instant zero-menu start on first tap or uppercut
-            if (state.phase === 'ready') {
-                state.phase = 'playing';
-                document.getElementById('startPrompt').classList.add('hidden');
-                weakSpot.nextSpawnAt = now + 850;
-            }
+            // A run only begins from the explicit pre-game setup action.
+            if (state.phase === 'ready') return;
 
             const rect = canvas.getBoundingClientRect();
             const { bagW, bagH, centerX, centerY } = getBagGeometry();
@@ -1805,12 +1877,39 @@
             }
         }
 
-        function cycleTarget() {
-            state.customPhoto = null;
-            state.targetIdx = (state.targetIdx + 1) % TARGETS.length;
+        function updateSelectedTargetUI() {
             const t = TARGETS[state.targetIdx];
-            document.getElementById('targetEmoji').textContent = t.emoji;
-            document.getElementById('targetLabel').textContent = t.name;
+            document.getElementById('targetEmoji').textContent = state.customPhoto ? '📸' : t.emoji;
+            document.getElementById('targetLabel').textContent = state.customPhoto ? state.customName : t.name;
+            document.querySelectorAll('.target-choice').forEach((card) => {
+                const selected = !state.customPhoto && Number(card.dataset.target) === state.targetIdx;
+                card.setAttribute('aria-pressed', selected ? 'true' : 'false');
+            });
+            document.getElementById('customTargetCard').classList.toggle('selected', !!state.customPhoto);
+        }
+
+        function selectTarget(index) {
+            if (!Number.isInteger(index) || index < 0 || index >= TARGETS.length) return;
+            state.customPhoto = null;
+            document.getElementById('photoInput').value = '';
+            state.targetIdx = index;
+            document.getElementById('customPhotoPreview').classList.add('hidden');
+            document.getElementById('customPhotoPlaceholder').classList.remove('hidden');
+            document.getElementById('customTargetTitle').textContent = 'Or upload your own target';
+            document.getElementById('customTargetHint').textContent = 'Use a photo of your personal nemesis';
+            updateSelectedTargetUI();
+        }
+
+        function startGame() {
+            document.getElementById('setupScreen').classList.add('hidden');
+            document.getElementById('startPrompt').classList.add('hidden');
+            resetRun(true);
+        }
+
+        function changeTarget() {
+            resetRun(false);
+            document.getElementById('startPrompt').classList.add('hidden');
+            document.getElementById('setupScreen').classList.remove('hidden');
         }
 
         function cycleBagSkin() {
@@ -1836,18 +1935,32 @@
         }
 
         document.getElementById('photoInput').addEventListener('change', (e) => {
-            const file = e.target.files[0];
+            const file = e.target.files && e.target.files[0];
             if (!file) return;
+            if (!file.type.startsWith('image/')) {
+                e.target.value = '';
+                return;
+            }
+            if (file.size > 8 * 1024 * 1024) {
+                alert('Please choose an image smaller than 8 MB.');
+                e.target.value = '';
+                return;
+            }
             const reader = new FileReader();
             reader.onload = (ev) => {
                 const img = new Image();
                 img.onload = () => {
                     state.customPhoto = img;
-                    const cleanName = file.name.replace(/\.[^/.]+$/, '').slice(0, 16) || 'Custom Nemesis';
+                    const cleanName = file.name.replace(/\.[^/.]+$/, '').replace(/[_-]+/g, ' ').slice(0, 18).trim() || 'Custom Nemesis';
                     state.customName = cleanName;
-                    document.getElementById('targetEmoji').textContent = '📸';
-                    document.getElementById('targetLabel').textContent = cleanName;
+                    document.getElementById('customPhotoPreview').src = ev.target.result;
+                    document.getElementById('customPhotoPreview').classList.remove('hidden');
+                    document.getElementById('customPhotoPlaceholder').classList.add('hidden');
+                    document.getElementById('customTargetTitle').textContent = cleanName;
+                    document.getElementById('customTargetHint').textContent = 'Your photo is selected • Tap to change';
+                    updateSelectedTargetUI();
                 };
+                img.onerror = () => alert('That image could not be opened. Try another photo.');
                 img.src = ev.target.result;
             };
             reader.readAsDataURL(file);
@@ -2219,6 +2332,9 @@
             const skin = getActiveSkin();
             document.getElementById('skinIcon').textContent = skin.icon;
             document.getElementById('skinNameShort').textContent = skin.short;
+            updateSelectedTargetUI();
+            document.getElementById('setupScreen').classList.remove('hidden');
+            document.getElementById('startPrompt').classList.add('hidden');
             syncHUD();
             requestAnimationFrame(loop);
         };
